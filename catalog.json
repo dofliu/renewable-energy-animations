@@ -1705,6 +1705,20 @@
                 "en": "Cascading hot spring heat, greenhouses and drying, steady shallow-ground temperature, ground-source heat pumps and their limits",
                 "ja": "温泉水のカスケード利用、温室と乾燥、浅い地中の恒温層、地中熱ヒートポンプとその限界"
               }
+            },
+            {
+              "no": 10,
+              "file": "ep10.html",
+              "title": {
+                "zh": "地熱尾水的梯級利用",
+                "en": "Cascading use of geothermal tail water",
+                "ja": "地熱排水のカスケード利用"
+              },
+              "sub": {
+                "zh": "發電後尾水的熱量、依溫度排序的用途、熱交換器隔開兩個迴路、二氧化矽結垢與回注溫度下限、電與熱一起算",
+                "en": "Heat left in tail water, uses ranked by temperature, heat exchangers separating two loops, silica scaling and the reinjection floor, counting power and heat together",
+                "ja": "発電後の排水に残る熱、温度順の用途、熱交換器で二つの回路を分ける、シリカスケールと還元温度の下限、電気と熱をまとめて計算"
+              }
             }
           ]
         },
