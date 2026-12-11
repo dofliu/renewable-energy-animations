@@ -1989,6 +1989,20 @@
                 "en": "Power formula and the head–flow trade-off, Pelton at high head, Francis at medium head, Kaplan at low head, selecting by specific speed nq, part-load efficiency and 60 Hz synchronous speed",
                 "ja": "出力式と落差・流量の置き換え、高落差のペルトン、中落差のフランシス、低落差のカプラン、比速度nqによる選定、部分負荷効率と60Hz同期速度"
               }
+            },
+            {
+              "no": 10,
+              "file": "ep10.html",
+              "title": {
+                "zh": "水力發電機與勵磁系統",
+                "en": "The hydro generator and its excitation",
+                "ja": "水車発電機と励磁システム"
+              },
+              "sub": {
+                "zh": "凸極與 60 Hz 轉速、三相發電、靜態勵磁與無功、推力軸承、冷卻與絕緣",
+                "en": "Salient poles and 60 Hz speed, three-phase generation, static excitation and reactive power, thrust bearing, cooling and insulation",
+                "ja": "突極と 60 Hz の回転数、三相発電、静止励磁と無効電力、スラスト軸受、冷却と絶縁"
+              }
             }
           ]
         }
