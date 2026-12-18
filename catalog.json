@@ -2372,6 +2372,20 @@
                 "en": "Straw, forest residues, food waste and energy crops, the sustainability ladder, collection radius, carbon ledger per tonne of straw, conditions for sustainability",
                 "ja": "稲わら、林地残材、生ごみとエネルギー作物、持続可能性リスクの階段、収集半径、稲わら 1 トンあたりの炭素収支、持続可能性の条件"
               }
+            },
+            {
+              "no": 10,
+              "file": "ep10.html",
+              "title": {
+                "zh": "生質能的碳足跡與生命週期評估",
+                "en": "Carbon footprint and life cycle assessment of bioenergy",
+                "ja": "バイオエネルギーのカーボンフットプリントとライフサイクルアセスメント"
+              },
+              "sub": {
+                "zh": "ISO 14040 四階段與系統邊界、供應鏈逐段排放、每度電碳足跡比較、碳債回收期、間接土地利用變化、減碳門檻與可信條件",
+                "en": "ISO 14040 phases and system boundary, stage-by-stage supply-chain emissions, footprint per kWh compared, carbon-debt payback, indirect land-use change, GHG-saving thresholds and conditions for credibility",
+                "ja": "ISO 14040 の4段階とシステム境界、サプライチェーン各段階の排出、1 kWh あたりの足跡比較、炭素負債の回収期間、間接的土地利用変化、削減率の基準と信頼できる条件"
+              }
             }
           ]
         }
