@@ -1314,6 +1314,20 @@
                 "en": "E=½Iω² and 75% usable from half to full speed, vacuum and magnetic bearings, carbon-fiber rotors and the σ≈ρv² speed limit, millisecond regulation, self-discharge and UPS uses",
                 "ja": "E=½Iω² と半速〜全速で 75% 利用、真空と磁気軸受、炭素繊維ロータと σ≈ρv² による回転上限、ミリ秒級の周波数調整、自己放電と UPS 用途"
               }
+            },
+            {
+              "no": 12,
+              "file": "ep12.html",
+              "title": {
+                "zh": "壓縮空氣儲能與液態空氣儲能",
+                "en": "Compressed-air and liquid-air storage",
+                "ja": "圧縮空気貯蔵と液化空気貯蔵"
+              },
+              "sub": {
+                "zh": "壓縮生熱與分段冷卻、補燃／絕熱／等溫三種做法、蓄熱回收、鹽穴與硬岩洞、−196 °C 液態空氣、體積與來回效率比較",
+                "en": "Heat of compression and intercooling, fuel-fired, adiabatic and isothermal designs, heat recovery, salt and hard-rock caverns, −196 °C liquid air, volume and round-trip efficiency compared",
+                "ja": "圧縮熱と中間冷却、燃焼式・断熱式・等温式、蓄熱と再利用、岩塩空洞と硬岩空洞、−196 °C の液化空気、体積と往復効率の比較"
+              }
             }
           ]
         },

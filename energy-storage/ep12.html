@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ep12.js｜儲能系列</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#e7eeec;
+  --surface:#f6f9f8;
+  --ink:#13232e;
+  --muted:#4f6470;
+  --line:#c5d3d2;
+  --chart:#0e2a3b;
+  --signal:#f2c230;
+  --alert:#e8572a;
+  --sea:#1f7f99;
+  --stepdone:#1f7f99;
+  --sans:"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --cond:"Barlow Condensed","Arial Narrow","Noto Sans TC","PingFang TC",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#08202d;--surface:#0e2a3b;--ink:#e3ecee;--muted:#93aab4;--line:#1f4254;--stepdone:#58b8d0;--sea:#58b8d0;
+  }
+}
+:root[data-theme="dark"]{--bg:#08202d;--surface:#0e2a3b;--ink:#e3ecee;--muted:#93aab4;--line:#1f4254;--stepdone:#58b8d0;--sea:#58b8d0;}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1320px;margin:0 auto;padding:18px clamp(12px,3vw,32px) 48px}
+
+/* ---------- title ---------- */
+.masthead{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:end;margin:6px 0 16px}
+.masthead .mark{grid-row:span 2;width:58px;height:58px;border-radius:14px;background:var(--chart);display:grid;place-items:center}
+.masthead .mark svg{width:40px;height:40px}
+.masthead h1{margin:0;font-size:clamp(24px,3.4vw,38px);font-weight:900;letter-spacing:.02em;line-height:1.15}
+.masthead p{margin:0;color:var(--muted);font-size:clamp(13px,1.5vw,15px);max-width:62ch}
+
+/* ---------- stage ---------- */
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:var(--chart);border-radius:16px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -24px rgba(8,32,45,.55)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage:fullscreen{border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;display:grid;place-items:center;background:#051620}
+.stage:fullscreen canvas{position:relative;inset:auto;width:min(100vw,calc(100vh*16/9));height:min(100vh,calc(100vw*9/16))}
+.chapcard{position:absolute;left:clamp(10px,2vw,22px);top:clamp(10px,2vw,20px);display:flex;align-items:stretch;gap:12px;pointer-events:none;opacity:0;transform:translateY(-6px);transition:opacity .5s,transform .5s}
+.chapcard.show{opacity:1;transform:none}
+.chapcard .no{font-family:var(--cond);font-weight:700;font-size:clamp(30px,4.6vw,58px);line-height:.9;color:var(--signal);text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.chapcard .tt{display:flex;flex-direction:column;justify-content:center;padding-left:12px;border-left:3px solid var(--signal)}
+.chapcard b{font-size:clamp(15px,2.1vw,26px);font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.45);line-height:1.2}
+.chapcard i{font-style:normal;font-family:var(--cond);font-weight:500;font-size:clamp(12px,1.35vw,17px);color:rgba(255,255,255,.82);letter-spacing:.02em;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.caption{position:absolute;left:50%;bottom:clamp(8px,1.8vw,20px);transform:translateX(-50%);max-width:min(88%,760px);background:rgba(7,26,37,.78);color:#f2f6f7;border-radius:10px;padding:7px 16px;font-size:clamp(12px,1.5vw,17px);font-weight:500;text-align:center;pointer-events:none;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:opacity .35s}
+.caption:empty{opacity:0}
+.caption .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--signal);margin-right:8px;vertical-align:middle;transform:translateY(-1px)}
+.scale-note{position:absolute;right:12px;top:10px;font-size:11px;color:rgba(255,255,255,.62);pointer-events:none}
+
+/* ---------- controls ---------- */
+.controls{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);height:40px;min-width:40px;border-radius:10px;display:inline-grid;place-items:center;cursor:pointer;font:inherit;font-size:14px;padding:0 10px}
+.btn:hover{border-color:var(--sea)}
+.btn:focus-visible,.seg button:focus-visible,.chap:focus-visible,.timeline:focus-visible{outline:3px solid var(--signal);outline-offset:2px}
+.btn svg{width:18px;height:18px}
+.btn.play{background:var(--chart);color:#fff;border-color:var(--chart);min-width:48px}
+.timeline{position:relative;flex:1 1 320px;height:40px;display:flex;align-items:center;cursor:pointer;touch-action:none;border-radius:8px}
+.tl-track{position:relative;display:flex;width:100%;height:12px;border-radius:3px;overflow:hidden;background:var(--line)}
+.tl-seg{height:100%;border-right:2px solid var(--bg);position:relative}
+.tl-seg:nth-child(odd){background:rgba(19,35,46,.10)}
+.tl-seg:last-child{border-right:0}
+.tl-fill{position:absolute;left:0;top:0;bottom:0;background:var(--chart);pointer-events:none}
+:root[data-theme="dark"] .tl-fill{background:var(--sea)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tl-fill{background:var(--sea)}}
+.tl-head{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--signal);border:3px solid var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none}
+.time{font-family:var(--cond);font-weight:600;font-size:16px;color:var(--muted);min-width:92px;text-align:right;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:40px;background:var(--surface)}
+.seg button{appearance:none;border:0;background:transparent;color:var(--muted);font-family:var(--cond);font-weight:600;font-size:15px;padding:0 10px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--chart);color:#fff}
+.btn.toggle[aria-pressed="false"]{color:var(--muted)}
+
+/* ---------- info ---------- */
+.info{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+.info h2{margin:0;font-size:clamp(22px,2.6vw,30px);font-weight:900;line-height:1.25;display:flex;align-items:baseline;gap:12px}
+.info h2 .n{font-family:var(--cond);font-weight:700;color:var(--sea);font-size:1.15em}
+.info .en{margin:2px 0 12px;font-family:var(--cond);font-size:18px;font-weight:500;color:var(--muted)}
+.info .desc{margin:0;font-size:16px;line-height:1.85;max-width:44em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;list-style:none}
+.chips li{font-size:13px;padding:4px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.steps{list-style:none;margin:0;padding:18px 20px;background:var(--surface);border:1px solid var(--line);border-radius:14px;counter-reset:s}
+.steps h3{margin:0 0 10px;font-size:14px;font-weight:700;color:var(--muted)}
+.steps li{position:relative;padding:8px 0 8px 34px;font-size:15px;color:var(--muted);border-top:1px dashed var(--line);counter-increment:s;transition:color .3s}
+.steps li:first-of-type{border-top:0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:9px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-family:var(--cond);font-weight:700;font-size:13px;color:var(--muted);background:var(--surface)}
+.steps li.done{color:var(--ink)}
+.steps li.done::before{content:"✓";background:var(--stepdone);border-color:var(--stepdone);color:#fff}
+.steps li.now{color:var(--ink);font-weight:700}
+.steps li.now::before{background:var(--signal);border-color:var(--signal);color:#13232e}
+
+/* ---------- chapter index ---------- */
+.chapters{margin-top:28px}
+.chapters h3{margin:0 0 10px;font-size:14px;font-weight:700;color:var(--muted)}
+.chap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.chap{appearance:none;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit;display:flex;gap:10px;align-items:center;min-height:48px}
+.chap .n{font-family:var(--cond);font-weight:700;font-size:20px;color:var(--muted);min-width:24px}
+.chap .t{font-size:14px;line-height:1.3}
+.chap:hover{border-color:var(--sea)}
+.chap.active{background:var(--chart);border-color:var(--chart);color:#fff}
+.chap.active .n{color:var(--signal)}
+.chap.past .n{color:var(--sea)}
+.foot{margin-top:28px;font-size:13px;color:var(--muted);max-width:80ch;line-height:1.7}
+
+@media (max-width:820px){
+  .info{grid-template-columns:1fr;gap:18px}
+  .masthead .mark{width:46px;height:46px;border-radius:12px}
+  .masthead .mark svg{width:32px;height:32px}
+  .scale-note{display:none}
+  .stage{border-radius:12px}
+}
+@media (max-width:560px){
+  .chapcard{gap:8px}
+  .chapcard .tt{padding-left:8px;border-left-width:2px}
+  .caption{padding:5px 10px;border-radius:8px}
+  .time{min-width:0;font-size:14px}
+  .seg button{padding:0 8px}
+}
+@media (prefers-reduced-motion:reduce){
+  .chapcard,.caption{transition:none}
+}
+/* ---------- i18n ---------- */
+:root[lang="ja"]{--sans:"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic","Meiryo","Noto Sans TC",system-ui,sans-serif;--cond:"Barlow Condensed","Arial Narrow","Noto Sans JP","Noto Sans TC",sans-serif}
+.masthead{grid-template-columns:auto 1fr auto}
+.langsw{grid-column:3;grid-row:1 / span 2;align-self:start;display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:36px;background:var(--surface)}
+.langsw button{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:500;padding:0 12px;cursor:pointer;white-space:nowrap}
+.langsw button+button{border-left:1px solid var(--line)}
+.langsw button[aria-pressed="true"]{background:var(--chart);color:#fff}
+.langsw button:focus-visible{outline:3px solid var(--signal);outline-offset:-3px}
+:root[data-theme="dark"] .seg button[aria-pressed="true"],:root[data-theme="dark"] .langsw button[aria-pressed="true"]{background:var(--sea);color:#08202d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .seg button[aria-pressed="true"],:root:not([data-theme="light"]) .langsw button[aria-pressed="true"]{background:var(--sea);color:#08202d}}
+
+/* ---------- video export ---------- */
+.btn.rec{display:inline-flex;align-items:center;gap:8px;padding:0 13px}
+.btn.rec .rdot{width:10px;height:10px;border-radius:50%;background:var(--alert);box-shadow:0 0 0 3px rgba(232,87,42,.2)}
+.recdlg{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:20px clamp(16px,3vw,26px);width:min(540px,calc(100vw - 24px));max-height:calc(100vh - 24px);box-shadow:0 30px 60px -30px rgba(5,22,32,.65)}
+.recdlg::backdrop{background:rgba(5,22,32,.55)}
+.rec-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.rec-head h2{margin:0;font-size:20px;font-weight:900;line-height:1.3}
+.rec-head .btn{height:36px;min-width:36px}
+.rec-intro{margin:8px 0 18px;color:var(--muted);font-size:14px;line-height:1.75}
+.rec-opts{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;align-items:center}
+.rec-opts>span{font-size:14px;font-weight:700;color:var(--muted)}
+.rec-opts .seg{justify-self:start;height:36px}
+.rec-opts .seg button{min-width:54px}
+.seg button.tx{font-family:var(--sans);font-size:13px;font-weight:500;padding:0 12px}
+.recdlg.busy .rec-opts{opacity:.5;pointer-events:none}
+.rec-sum{margin:16px 0 0;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rec-prog{margin-top:14px}
+.rec-prog canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:10px;background:var(--chart)}
+.rec-bar{margin-top:10px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.rec-bar i{display:block;height:100%;width:0;background:var(--signal)}
+.rec-stat{margin:8px 0 0;font-size:14px;min-height:1.6em}
+.rec-stat.err{color:var(--alert);font-weight:500}
+.rec-note{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.rec-act{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
+.btn.primary{background:var(--chart);color:#fff;border-color:var(--chart);padding:0 18px;font-weight:700}
+.btn.primary:disabled{opacity:.5;cursor:default}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+[hidden]{display:none!important}
+@media (max-width:560px){
+  .masthead{grid-template-columns:auto 1fr}
+  .langsw{grid-column:1 / -1;grid-row:auto;justify-self:start;margin-top:4px}
+  .rec-opts{grid-template-columns:1fr;gap:4px}
+  .rec-opts .seg{margin-bottom:8px}
+}
+.masthead .series{grid-column:2;margin:0;font-size:13px;color:var(--muted);font-weight:500}
+.masthead .series a{color:inherit}
+.shots{margin-top:28px}
+.shots h3,.facts h3{margin:0 0 10px;font-size:14px;font-weight:700;color:var(--muted)}
+.shot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.facts{margin-top:28px}
+.fact-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:0}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.fact dt{font-family:var(--cond);font-weight:700;font-size:26px;line-height:1.1;color:var(--ink)}
+.fact dt small{font-family:var(--sans);font-size:13px;font-weight:700;color:var(--sea);margin-left:4px}
+.fact dd{margin:4px 0 0;font-size:13px;color:var(--muted);line-height:1.55}
+.chapcard .no small{font-size:.45em;color:rgba(255,255,255,.75);margin-left:4px;font-weight:600}
+
+/* ---------- theme: journal（DOF LAB 品牌層） ---------- */
+:root{--bg:#FAFAF7;--surface:#FFFFFF;--ink:#1E2326;--muted:#68737A;--line:#D8DDDE;--chart:#1b2126;--signal:#B85C38;--alert:#a8432c;--sea:#193A5A;--stepdone:#2F7F7A;--accent-dk:#e08a5f;--serif:"Noto Serif TC","Noto Serif JP",serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15191c;--surface:#1e2326;--ink:#e6e5e0;--muted:#9aa3a8;--line:#30383d;--stepdone:#6fb5ad;--sea:#9dbad6;--signal:#e08a5f}}
+:root[data-theme="dark"]{--bg:#15191c;--surface:#1e2326;--ink:#e6e5e0;--muted:#9aa3a8;--line:#30383d;--stepdone:#6fb5ad;--sea:#9dbad6;--signal:#e08a5f}
+:root[lang="ja"]{--serif:"Noto Serif JP","Noto Serif TC",serif}
+.masthead h1,.info h2{font-family:var(--serif);font-weight:900;letter-spacing:.01em}
+.masthead .mark{background:transparent;border-radius:6px;overflow:hidden}
+.masthead .mark svg{width:100%;height:100%}
+.stage{border-radius:3px;box-shadow:none}
+.stage:fullscreen{background:#101315}
+.chapcard .no{color:var(--accent-dk)}
+.chapcard .tt{border-left:2px solid var(--accent-dk)}
+.chapcard b{font-family:var(--serif)}
+.caption{border-radius:2px;background:rgba(30,35,38,.84)}
+.caption .dot{background:var(--accent-dk);border-radius:0;width:7px;height:7px}
+.scale-note::before{content:"";display:inline-block;width:13px;height:13px;margin-right:6px;vertical-align:-2px;background:url("data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"%3E%3Crect width="128" height="128" rx="14" fill="%23202124"/%3E%3Cpath d="M34 26h27c25 0 42 14 42 38S86 102 61 102H34V26zm25 56c13 0 21-6 21-18s-8-18-21-18h-3v36h3z" fill="%23F47A20" fill-rule="evenodd"/%3E%3C/svg%3E") center/contain no-repeat}
+.btn,.seg,.langsw,.chap,.chips li,.steps,.fact,.timeline{border-radius:3px}
+.tl-track{border-radius:0}
+.tl-seg:nth-child(odd){background:rgba(30,35,38,.07)}
+.tl-head{border-radius:0;width:6px;height:22px;margin:-11px 0 0 -3px;border:0;box-shadow:none;background:var(--signal)}
+.steps li::before{border-radius:0}
+.steps li.now::before{color:#fff}
+.chap.active .n{color:var(--accent-dk)}
+.fact dt small{color:var(--signal)}
+.info h2 .n{color:var(--signal)}
+
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Serif+JP:wght@700;900&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22%3E%3Crect width=%22128%22 height=%22128%22 rx=%2214%22 fill=%22%23202124%22/%3E%3Cpath d=%22M34 26h27c25 0 42 14 42 38S86 102 61 102H34V26zm25 56c13 0 21-6 21-18s-8-18-21-18h-3v36h3z%22 fill=%22%23F47A20%22 fill-rule=%22evenodd%22/%3E%3C/svg%3E"><style id="topnav-css">.topnav [hidden]{display:none}.topnav{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:14px;margin:0 0 10px}.topnav a{color:var(--sea);text-decoration:none;font-weight:700}.topnav a:hover{text-decoration:underline}.topnav a:focus-visible{outline:3px solid var(--signal);outline-offset:2px;border-radius:4px}.topnav .sp{flex:1}.site-credit{max-width:1320px;margin:-28px auto 0;padding:0 clamp(12px,3vw,32px) 32px;font-size:13px;color:var(--muted)}</style></head>
+<body>
+<div class="wrap">
+<nav class="topnav" aria-label="Series"><a href="../index.html"><span data-zh="再生能源動畫館" data-en="Renewable Energy Animations" data-ja="再生可能エネルギー・アニメーション館">再生能源動畫館</span></a><a href="index.html"><span data-zh="儲能系列" data-en="Energy Storage series" data-ja="エネルギー貯蔵シリーズ">儲能系列</span></a><span class="sp"></span><a href="ep11.html"><span data-zh="← 11 飛輪儲能：把電存成轉速" data-en="← 11 Flywheel storage: energy as spin" data-ja="← 11 フライホイール蓄電：電気を回転に蓄える">← 11 飛輪儲能：把電存成轉速</span></a><a href="ep04.html"><span data-zh="04 儲能如何參與電力市場 →" data-en="04 How storage takes part in the power market →" data-ja="04 蓄電池は電力市場にどう参加するか →">04 儲能如何參與電力市場 →</span></a></nav>
+  <header class="masthead">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 40 40"><path d="M20 17 L21.4 37 H18.6 Z" fill="#e3ecee"/><rect x="17.2" y="33" width="5.6" height="4" fill="#f2c230"/><g fill="#e3ecee"><path d="M20 15.5 L20.9 2 L19.4 2.2 Z"/><path d="M20 15.5 L31.8 22.3 L32.3 20.9 Z" /><path d="M20 15.5 L8.2 22.3 L8.9 23.6 Z"/></g><circle cx="20" cy="15.8" r="2.2" fill="#f2c230"/></svg>
+    </div>
+    <h1><span id="mNo"></span> <span id="mT"></span></h1>
+    <p id="mLede"></p>
+    <div class="langsw" role="group" data-i18n-aria="langGroup" aria-label="介面語言"><button type="button" data-lang="zh" lang="zh-Hant" aria-pressed="true">中文</button><button type="button" data-lang="en" lang="en" aria-pressed="false">EN</button><button type="button" data-lang="ja" lang="ja" aria-pressed="false">日本語</button></div>
+    <p class="series" id="mSeries"></p>
+  </header>
+  <section aria-label="動畫" data-i18n-aria="secAnim">
+    <div class="stage" id="stage">
+      <canvas id="cv" role="img" aria-label="ep12.js｜儲能系列"></canvas>
+      <div class="chapcard" id="chapcard"><span class="no" id="ccNo">01</span><div class="tt"><b id="ccT"></b><i id="ccE"></i></div></div>
+      <div class="caption" id="caption" aria-live="polite"></div>
+      <div class="scale-note"><span data-i18n="credit">勤益科大 劉瑞弘老師研究室</span> · <span data-i18n="scaleNote">示意圖：比例經過調整</span></div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="bPrev" data-i18n-aria="prev" aria-label="上一個分鏡"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="btn play" id="bPlay" aria-label="暫停"><svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+      <button class="btn" id="bNext" data-i18n-aria="next" aria-label="下一個分鏡"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <div class="timeline" id="timeline" tabindex="0" role="slider" data-i18n-aria="progress" aria-label="播放進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="tl-track" id="tlTrack"><div class="tl-fill" id="tlFill"></div></div>
+        <div class="tl-head" id="tlHead"></div>
+      </div>
+      <span class="time" id="time">0:00 / 0:00</span>
+      <div class="seg" role="group" data-i18n-aria="speed" aria-label="播放速度">
+        <button data-speed="0.5" aria-pressed="false">0.5×</button>
+        <button data-speed="1" aria-pressed="true">1×</button>
+        <button data-speed="2" aria-pressed="false">2×</button>
+      </div>
+      <button class="btn toggle" id="bLabels" aria-pressed="true" data-i18n-title="labelsTip" data-i18n="labels" title="顯示／隱藏標註">標註</button>
+      <button class="btn" id="bFull" data-i18n-aria="full" aria-label="全螢幕"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="btn rec" id="bRec" type="button" aria-haspopup="dialog"><span class="rdot" aria-hidden="true"></span><span data-i18n="rec">匯出影片</span></button>
+    </div>
+  </section>
+  <section class="info" aria-live="polite">
+    <div>
+      <h2><span class="n" id="iNo">1</span><span id="iT"></span></h2>
+      <p class="en" id="iE"></p>
+      <p class="desc" id="iD"></p>
+    </div>
+    <ol class="steps" id="iS"></ol>
+  </section>
+  <nav class="shots" data-i18n-aria="chapNav" aria-label="分鏡">
+    <h3 data-i18n="chapHead">本集分鏡</h3>
+    <div class="shot-grid" id="shotGrid"></div>
+  </nav>
+  <section class="facts" data-i18n-aria="factsAria" aria-label="重點數字">
+    <h3 data-i18n="factsHead">本集重點數字</h3>
+    <dl class="fact-grid" id="facts"></dl>
+  </section>
+  <p class="foot" id="foot"></p>
+</div>
+<dialog class="recdlg" id="recDlg" aria-labelledby="recTitle">
+  <div class="rec-head">
+    <h2 id="recTitle" data-i18n="recTitle">錄製 MP4 影片</h2>
+    <button class="btn" id="recX" type="button" data-i18n-aria="close" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <p class="rec-intro" data-i18n="recIntro"></p>
+  <div class="rec-opts">
+    <span id="oSpeed" data-i18n="optSpeed">影片速度</span>
+    <div class="seg" role="group" aria-labelledby="oSpeed" data-opt="speed"><button type="button" data-v="1" aria-pressed="true">1×</button><button type="button" data-v="2" aria-pressed="false">2×</button></div>
+    <span id="oRange" data-i18n="optRange">範圍</span>
+    <div class="seg" role="group" aria-labelledby="oRange" data-opt="range"><button type="button" class="tx" data-v="all" aria-pressed="true" data-i18n="rangeAll">全片</button><button type="button" class="tx" data-v="chap" aria-pressed="false" data-i18n="rangeChap">目前分鏡</button></div>
+    <span id="oRes" data-i18n="optRes">解析度</span>
+    <div class="seg" role="group" aria-labelledby="oRes" data-opt="res"><button type="button" data-v="720" aria-pressed="false">720p</button><button type="button" data-v="1080" aria-pressed="true">1080p</button></div>
+    <span id="oFps" data-i18n="optFps">影格率</span>
+    <div class="seg" role="group" aria-labelledby="oFps" data-opt="fps"><button type="button" data-v="30" aria-pressed="true">30 fps</button><button type="button" data-v="60" aria-pressed="false">60 fps</button></div>
+  </div>
+  <p class="rec-sum" id="recSum"></p>
+  <div class="rec-prog" id="recProg" hidden>
+    <canvas id="recPrev" width="640" height="360" aria-hidden="true"></canvas>
+    <div class="rec-bar"><i id="recBar"></i></div>
+    <p class="rec-stat" id="recStat" aria-live="polite"></p>
+    <p class="rec-note" id="recNote" data-i18n="keepTab"></p>
+  </div>
+  <div class="rec-act">
+    <button class="btn" id="recCancel" type="button" hidden data-i18n="cancel">取消</button>
+    <a class="btn primary" id="recDl" hidden data-i18n="download">下載 MP4</a>
+    <button class="btn primary" id="recGo" type="button" data-i18n="start">開始錄製</button>
+  </div>
+</dialog>
+<script>
+/*! mp4-muxer v5.2.2 | MIT License | (c) 2023 Vanilagy | https://github.com/Vanilagy/mp4-muxer */
+"use strict";var Mp4Muxer=(()=>{var e=Object.defineProperty,t=Object.getOwnPropertyDescriptor,i=Object.getOwnPropertyNames,s=Object.prototype.hasOwnProperty,a=(e,t,i)=>{if(!t.has(e))throw TypeError("Cannot "+i)},r=(e,t,i)=>(a(e,t,"read from private field"),i?i.call(e):t.get(e)),n=(e,t,i)=>{if(t.has(e))throw TypeError("Cannot add the same private member more than once");t instanceof WeakSet?t.add(e):t.set(e,i)},o=(e,t,i,s)=>(a(e,t,"write to private field"),s?s.call(e,i):t.set(e,i),i),h=(e,t,i)=>(a(e,t,"access private method"),i),l={};((t,i)=>{for(var s in i)e(t,s,{get:i[s],enumerable:!0})})(l,{ArrayBufferTarget:()=>Me,FileSystemWritableFileStreamTarget:()=>Oe,Muxer:()=>Rt,StreamTarget:()=>We});var d,f,u,m,p,c,w,g,b=new Uint8Array(8),y=new DataView(b.buffer),k=e=>[(e%256+256)%256],T=e=>(y.setUint16(0,e,!1),[b[0],b[1]]),C=e=>(y.setUint32(0,e,!1),[b[1],b[2],b[3]]),v=e=>(y.setUint32(0,e,!1),[b[0],b[1],b[2],b[3]]),S=e=>(y.setUint32(0,Math.floor(e/2**32),!1),y.setUint32(4,e,!1),[b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[7]]),x=e=>(y.setInt16(0,256*e,!1),[b[0],b[1]]),z=e=>(y.setInt32(0,65536*e,!1),[b[0],b[1],b[2],b[3]]),E=e=>(y.setInt32(0,2**30*e,!1),[b[0],b[1],b[2],b[3]]),A=(e,t=!1)=>{let i=Array(e.length).fill(null).map((t,i)=>e.charCodeAt(i));return t&&i.push(0),i},M=e=>e&&e[e.length-1],W=e=>{let t;for(let i of e)(!t||i.presentationTimestamp>t.presentationTimestamp)&&(t=i);return t},O=(e,t,i=!0)=>{let s=e*t;return i?Math.round(s):s},B=e=>{let t=e*(Math.PI/180),i=Math.cos(t),s=Math.sin(t);return[i,s,0,-s,i,0,0,0,1]},U=B(0),D=e=>[z(e[0]),z(e[1]),E(e[2]),z(e[3]),z(e[4]),E(e[5]),z(e[6]),z(e[7]),E(e[8])],j=e=>e?"object"!=typeof e?e:Array.isArray(e)?e.map(j):Object.fromEntries(Object.entries(e).map(([e,t])=>[e,j(t)])):e,R=e=>e>=0&&e<2**32,I=(e,t,i)=>({type:e,contents:t&&new Uint8Array(t.flat(10)),children:i}),N=(e,t,i,s,a)=>I(e,[k(t),C(i),s??[]],a),V=e=>({type:"mdat",largeSize:e}),F=(e,t,i=!1)=>I("moov",null,[L(t,e),...e.map(e=>$(e,t)),i?me(e):null]),L=(e,t)=>{let i=O(Math.max(0,...t.filter(e=>e.samples.length>0).map(e=>{const t=W(e.samples);return t.presentationTimestamp+t.duration})),Bt),s=Math.max(...t.map(e=>e.id))+1,a=!R(e)||!R(i),r=a?S:v;return N("mvhd",+a,0,[r(e),r(e),v(Bt),r(i),z(1),x(1),Array(10).fill(0),D(U),Array(24).fill(0),v(s)])},$=(e,t)=>I("trak",null,[P(e,t),H(e,t)]),P=(e,t)=>{let i,s=W(e.samples),a=O(s?s.presentationTimestamp+s.duration:0,Bt),r=!R(t)||!R(a),n=r?S:v;return i="video"===e.info.type?"number"==typeof e.info.rotation?B(e.info.rotation):e.info.rotation:U,N("tkhd",+r,3,[n(t),n(t),v(e.id),v(0),n(a),Array(8).fill(0),T(0),T(0),x("audio"===e.info.type?1:0),T(0),D(i),z("video"===e.info.type?e.info.width:0),z("video"===e.info.type?e.info.height:0)])},H=(e,t)=>I("mdia",null,[_(e,t),q("video"===e.info.type?"vide":"soun"),G(e)]),_=(e,t)=>{let i=W(e.samples),s=O(i?i.presentationTimestamp+i.duration:0,e.timescale),a=!R(t)||!R(s),r=a?S:v;return N("mdhd",+a,0,[r(t),r(t),v(e.timescale),r(s),T(21956),T(0)])},q=e=>N("hdlr",0,0,[A("mhlr"),A(e),v(0),v(0),v(0),A("mp4-muxer-hdlr",!0)]),G=e=>I("minf",null,["video"===e.info.type?J():K(),Q(),Z(e)]),J=()=>N("vmhd",0,1,[T(0),T(0),T(0),T(0)]),K=()=>N("smhd",0,0,[T(0),T(0)]),Q=()=>I("dinf",null,[X()]),X=()=>N("dref",0,0,[v(1)],[Y()]),Y=()=>N("url ",0,1),Z=e=>{const t=e.compositionTimeOffsetTable.length>1||e.compositionTimeOffsetTable.some(e=>0!==e.sampleCompositionTimeOffset);return I("stbl",null,[ee(e),oe(e),he(e),le(e),de(e),fe(e),t?ue(e):null])},ee=e=>N("stsd",0,0,[v(1)],["video"===e.info.type?te(Se[e.info.codec],e):ne(ze[e.info.codec],e)]),te=(e,t)=>{return I(e,[Array(6).fill(0),T(1),T(0),T(0),Array(12).fill(0),T(t.info.width),T(t.info.height),v(4718592),v(4718592),v(0),T(1),Array(32).fill(0),T(24),(i=65535,y.setInt16(0,i,!1),[b[0],b[1]])],[xe[t.info.codec](t),t.info.decoderConfig.colorSpace?re(t):null]);var i},ie={bt709:1,bt470bg:5,smpte170m:6},se={bt709:1,smpte170m:6,"iec61966-2-1":13},ae={rgb:0,bt709:1,bt470bg:5,smpte170m:6},re=e=>I("colr",[A("nclx"),T(ie[e.info.decoderConfig.colorSpace.primaries]),T(se[e.info.decoderConfig.colorSpace.transfer]),T(ae[e.info.decoderConfig.colorSpace.matrix]),k((e.info.decoderConfig.colorSpace.fullRange?1:0)<<7)]),ne=(e,t)=>I(e,[Array(6).fill(0),T(1),T(0),T(0),v(0),T(t.info.numberOfChannels),T(16),T(0),T(0),z(t.info.sampleRate)],[Ee[t.info.codec](t)]),oe=e=>N("stts",0,0,[v(e.timeToSampleTable.length),e.timeToSampleTable.map(e=>[v(e.sampleCount),v(e.sampleDelta)])]),he=e=>{if(e.samples.every(e=>"key"===e.type))return null;let t=[...e.samples.entries()].filter(([,e])=>"key"===e.type);return N("stss",0,0,[v(t.length),t.map(([e])=>v(e+1))])},le=e=>N("stsc",0,0,[v(e.compactlyCodedChunkTable.length),e.compactlyCodedChunkTable.map(e=>[v(e.firstChunk),v(e.samplesPerChunk),v(1)])]),de=e=>N("stsz",0,0,[v(0),v(e.samples.length),e.samples.map(e=>v(e.size))]),fe=e=>e.finalizedChunks.length>0&&M(e.finalizedChunks).offset>=2**32?N("co64",0,0,[v(e.finalizedChunks.length),e.finalizedChunks.map(e=>S(e.offset))]):N("stco",0,0,[v(e.finalizedChunks.length),e.finalizedChunks.map(e=>v(e.offset))]),ue=e=>N("ctts",0,0,[v(e.compositionTimeOffsetTable.length),e.compositionTimeOffsetTable.map(e=>[v(e.sampleCount),v(e.sampleCompositionTimeOffset)])]),me=e=>I("mvex",null,e.map(pe)),pe=e=>N("trex",0,0,[v(e.id),v(1),v(0),v(0),v(0)]),ce=(e,t)=>I("moof",null,[we(e),...t.map(be)]),we=e=>N("mfhd",0,0,[v(e)]),ge=e=>{let t=0,i=0,s="delta"===e.type;return i|=+s,t|=s?1:2,t<<24|i<<16},be=e=>I("traf",null,[ye(e),ke(e),Te(e)]),ye=e=>{let t=0;t|=8,t|=16,t|=32,t|=131072;let i=e.currentChunk.samples[1]??e.currentChunk.samples[0],s={duration:i.timescaleUnitsToNextSample,size:i.size,flags:ge(i)};return N("tfhd",0,131128,[v(e.id),v(s.duration),v(s.size),v(s.flags)])},ke=e=>N("tfdt",1,0,[S(O(e.currentChunk.startTimestamp,e.timescale))]),Te=e=>{let t=e.currentChunk.samples.map(e=>e.timescaleUnitsToNextSample),i=e.currentChunk.samples.map(e=>e.size),s=e.currentChunk.samples.map(ge),a=e.currentChunk.samples.map(t=>O(t.presentationTimestamp-t.decodeTimestamp,e.timescale)),r=new Set(t),n=new Set(i),o=new Set(s),h=new Set(a),l=2===o.size&&s[0]!==s[1],d=r.size>1,f=n.size>1,u=!l&&o.size>1,m=h.size>1||[...h].some(e=>0!==e),p=0;return p|=1,p|=4*+l,p|=256*+d,p|=512*+f,p|=1024*+u,p|=2048*+m,N("trun",1,p,[v(e.currentChunk.samples.length),v(e.currentChunk.offset-e.currentChunk.moofOffset||0),l?v(s[0]):[],e.currentChunk.samples.map((e,r)=>{return[d?v(t[r]):[],f?v(i[r]):[],u?v(s[r]):[],m?(n=a[r],y.setInt32(0,n,!1),[b[0],b[1],b[2],b[3]]):[]];var n})])},Ce=(e,t)=>N("tfra",1,0,[v(e.id),v(63),v(e.finalizedChunks.length),e.finalizedChunks.map(i=>[S(O(i.startTimestamp,e.timescale)),S(i.moofOffset),v(t+1),v(1),v(1)])]),ve=()=>N("mfro",0,0,[v(0)]),Se={avc:"avc1",hevc:"hvc1",vp9:"vp09",av1:"av01"},xe={avc:e=>e.info.decoderConfig&&I("avcC",[...new Uint8Array(e.info.decoderConfig.description)]),hevc:e=>e.info.decoderConfig&&I("hvcC",[...new Uint8Array(e.info.decoderConfig.description)]),vp9:e=>{if(!e.info.decoderConfig)return null;let t=e.info.decoderConfig;if(!t.colorSpace)throw new Error("'colorSpace' is required in the decoder config for VP9.");let i=t.codec.split("."),s=Number(i[1]),a=Number(i[2]),r=0+(Number(i[3])<<4)+Number(t.colorSpace.fullRange);return N("vpcC",1,0,[k(s),k(a),k(r),k(2),k(2),k(2),T(0)])},av1:()=>I("av1C",[129,0,0,0])},ze={aac:"mp4a",opus:"Opus"},Ee={aac:e=>{let t=new Uint8Array(e.info.decoderConfig.description);return N("esds",0,0,[v(58753152),k(32+t.byteLength),T(1),k(0),v(75530368),k(18+t.byteLength),k(64),k(21),C(0),v(130071),v(130071),v(92307584),k(t.byteLength),...t,v(109084800),k(1),k(2)])},opus:e=>{let t=3840,i=0;const s=e.info.decoderConfig?.description;if(s){if(s.byteLength<18)throw new TypeError("Invalid decoder description provided for Opus; must be at least 18 bytes long.");const e=ArrayBuffer.isView(s)?new DataView(s.buffer,s.byteOffset,s.byteLength):new DataView(s);t=e.getUint16(10,!0),i=e.getInt16(14,!0)}return I("dOps",[k(0),k(e.info.numberOfChannels),T(t),v(e.info.sampleRate),x(i),k(0)])}},Ae=(Symbol("isTarget"),class{}),Me=class extends Ae{constructor(){super(...arguments),this.buffer=null}},We=class extends Ae{constructor(e){if(super(),this.options=e,"object"!=typeof e)throw new TypeError("StreamTarget requires an options object to be passed to its constructor.");if(e.onData){if("function"!=typeof e.onData)throw new TypeError("options.onData, when provided, must be a function.");if(e.onData.length<2)throw new TypeError("options.onData, when provided, must be a function that takes in at least two arguments (data and position). Ignoring the position argument, which specifies the byte offset at which the data is to be written, can lead to broken outputs.")}if(void 0!==e.chunked&&"boolean"!=typeof e.chunked)throw new TypeError("options.chunked, when provided, must be a boolean.");if(void 0!==e.chunkSize&&(!Number.isInteger(e.chunkSize)||e.chunkSize<1024))throw new TypeError("options.chunkSize, when provided, must be an integer and not smaller than 1024.")}},Oe=class extends Ae{constructor(e,t){if(super(),this.stream=e,this.options=t,!(e instanceof FileSystemWritableFileStream))throw new TypeError("FileSystemWritableFileStreamTarget requires a FileSystemWritableFileStream instance.");if(void 0!==t&&"object"!=typeof t)throw new TypeError("FileSystemWritableFileStreamTarget's options, when provided, must be an object.");if(t&&void 0!==t.chunkSize&&(!Number.isInteger(t.chunkSize)||t.chunkSize<=0))throw new TypeError("options.chunkSize, when provided, must be a positive integer")}},Be=class{constructor(){this.pos=0,n(this,d,new Uint8Array(8)),n(this,f,new DataView(r(this,d).buffer)),this.offsets=new WeakMap}seek(e){this.pos=e}writeU32(e){r(this,f).setUint32(0,e,!1),this.write(r(this,d).subarray(0,4))}writeU64(e){r(this,f).setUint32(0,Math.floor(e/2**32),!1),r(this,f).setUint32(4,e,!1),this.write(r(this,d).subarray(0,8))}writeAscii(e){for(let t=0;t<e.length;t++)r(this,f).setUint8(t%8,e.charCodeAt(t)),t%8==7&&this.write(r(this,d));e.length%8!=0&&this.write(r(this,d).subarray(0,e.length%8))}writeBox(e){if(this.offsets.set(e,this.pos),e.contents&&!e.children)this.writeBoxHeader(e,e.size??e.contents.byteLength+8),this.write(e.contents);else{let t=this.pos;if(this.writeBoxHeader(e,0),e.contents&&this.write(e.contents),e.children)for(let t of e.children)t&&this.writeBox(t);let i=this.pos,s=e.size??i-t;this.seek(t),this.writeBoxHeader(e,s),this.seek(i)}}writeBoxHeader(e,t){this.writeU32(e.largeSize?1:t),this.writeAscii(e.type),e.largeSize&&this.writeU64(t)}measureBoxHeader(e){return 8+(e.largeSize?8:0)}patchBox(e){let t=this.pos;this.seek(this.offsets.get(e)),this.writeBox(e),this.seek(t)}measureBox(e){if(e.contents&&!e.children){return this.measureBoxHeader(e)+e.contents.byteLength}{let t=this.measureBoxHeader(e);if(e.contents&&(t+=e.contents.byteLength),e.children)for(let i of e.children)i&&(t+=this.measureBox(i));return t}}};d=new WeakMap,f=new WeakMap;var Ue=class extends Be{constructor(e){super(),n(this,w),n(this,u,void 0),n(this,m,new ArrayBuffer(65536)),n(this,p,new Uint8Array(r(this,m))),n(this,c,0),o(this,u,e)}write(e){h(this,w,g).call(this,this.pos+e.byteLength),r(this,p).set(e,this.pos),this.pos+=e.byteLength,o(this,c,Math.max(r(this,c),this.pos))}finalize(){h(this,w,g).call(this,this.pos),r(this,u).buffer=r(this,m).slice(0,Math.max(r(this,c),this.pos))}};u=new WeakMap,m=new WeakMap,p=new WeakMap,c=new WeakMap,w=new WeakSet,g=function(e){let t=r(this,m).byteLength;for(;t<e;)t*=2;if(t===r(this,m).byteLength)return;let i=new ArrayBuffer(t),s=new Uint8Array(i);s.set(r(this,p),0),o(this,m,i),o(this,p,s)};var De,je,Re,Ie,Ne,Ve,Fe,Le,$e,Pe,He,_e,qe,Ge=class extends Be{constructor(e){super(),n(this,Ve),n(this,Le),n(this,Pe),n(this,_e),n(this,De,void 0),n(this,je,[]),n(this,Re,void 0),n(this,Ie,void 0),n(this,Ne,[]),o(this,De,e),o(this,Re,e.options?.chunked??!1),o(this,Ie,e.options?.chunkSize??16777216)}write(e){r(this,je).push({data:e.slice(),start:this.pos}),this.pos+=e.byteLength}flush(){if(0===r(this,je).length)return;let e=[],t=[...r(this,je)].sort((e,t)=>e.start-t.start);e.push({start:t[0].start,size:t[0].data.byteLength});for(let i=1;i<t.length;i++){let s=e[e.length-1],a=t[i];a.start<=s.start+s.size?s.size=Math.max(s.size,a.start+a.data.byteLength-s.start):e.push({start:a.start,size:a.data.byteLength})}for(let t of e){t.data=new Uint8Array(t.size);for(let e of r(this,je))t.start<=e.start&&e.start<t.start+t.size&&t.data.set(e.data,e.start-t.start);r(this,Re)?(h(this,Ve,Fe).call(this,t.data,t.start),h(this,_e,qe).call(this)):r(this,De).options.onData?.(t.data,t.start)}r(this,je).length=0}finalize(){r(this,Re)&&h(this,_e,qe).call(this,!0)}};De=new WeakMap,je=new WeakMap,Re=new WeakMap,Ie=new WeakMap,Ne=new WeakMap,Ve=new WeakSet,Fe=function(e,t){let i=r(this,Ne).findIndex(e=>e.start<=t&&t<e.start+r(this,Ie));-1===i&&(i=h(this,Pe,He).call(this,t));let s=r(this,Ne)[i],a=t-s.start,n=e.subarray(0,Math.min(r(this,Ie)-a,e.byteLength));s.data.set(n,a);let o={start:a,end:a+n.byteLength};if(h(this,Le,$e).call(this,s,o),0===s.written[0].start&&s.written[0].end===r(this,Ie)&&(s.shouldFlush=!0),r(this,Ne).length>2){for(let e=0;e<r(this,Ne).length-1;e++)r(this,Ne)[e].shouldFlush=!0;h(this,_e,qe).call(this)}n.byteLength<e.byteLength&&h(this,Ve,Fe).call(this,e.subarray(n.byteLength),t+n.byteLength)},Le=new WeakSet,$e=function(e,t){let i=0,s=e.written.length-1,a=-1;for(;i<=s;){let r=Math.floor(i+(s-i+1)/2);e.written[r].start<=t.start?(i=r+1,a=r):s=r-1}for(e.written.splice(a+1,0,t),(-1===a||e.written[a].end<t.start)&&a++;a<e.written.length-1&&e.written[a].end>=e.written[a+1].start;)e.written[a].end=Math.max(e.written[a].end,e.written[a+1].end),e.written.splice(a+1,1)},Pe=new WeakSet,He=function(e){let t={start:Math.floor(e/r(this,Ie))*r(this,Ie),data:new Uint8Array(r(this,Ie)),written:[],shouldFlush:!1};return r(this,Ne).push(t),r(this,Ne).sort((e,t)=>e.start-t.start),r(this,Ne).indexOf(t)},_e=new WeakSet,qe=function(e=!1){for(let t=0;t<r(this,Ne).length;t++){let i=r(this,Ne)[t];if(i.shouldFlush||e){for(let e of i.written)r(this,De).options.onData?.(i.data.subarray(e.start,e.end),i.start+e.start);r(this,Ne).splice(t--,1)}}};var Je,Ke,Qe,Xe,Ye,Ze,et,tt,it,st,at,rt,nt,ot,ht,lt,dt,ft,ut,mt,pt,ct,wt,gt,bt,yt,kt,Tt,Ct,vt,St,xt,zt,Et,At,Mt,Wt,Ot=class extends Ge{constructor(e){super(new We({onData:(t,i)=>e.stream.write({type:"write",data:t,position:i}),chunked:!0,chunkSize:e.options?.chunkSize}))}},Bt=1e3,Ut=["avc","hevc","vp9","av1"],Dt=["aac","opus"],jt=["strict","offset","cross-track-offset"],Rt=class{constructor(e){if(n(this,nt),n(this,ht),n(this,dt),n(this,ut),n(this,pt),n(this,wt),n(this,bt),n(this,kt),n(this,Ct),n(this,St),n(this,zt),n(this,At),n(this,Je,void 0),n(this,Ke,void 0),n(this,Qe,void 0),n(this,Xe,void 0),n(this,Ye,null),n(this,Ze,null),n(this,et,Math.floor(Date.now()/1e3)+2082844800),n(this,tt,[]),n(this,it,1),n(this,st,[]),n(this,at,[]),n(this,rt,!1),h(this,nt,ot).call(this,e),e.video=j(e.video),e.audio=j(e.audio),e.fastStart=j(e.fastStart),this.target=e.target,o(this,Je,{firstTimestampBehavior:"strict",...e}),e.target instanceof Me)o(this,Ke,new Ue(e.target));else if(e.target instanceof We)o(this,Ke,new Ge(e.target));else{if(!(e.target instanceof Oe))throw new Error(`Invalid target: ${e.target}`);o(this,Ke,new Ot(e.target))}h(this,ut,mt).call(this),h(this,ht,lt).call(this)}addVideoChunk(e,t,i,s){if(!(e instanceof EncodedVideoChunk))throw new TypeError("addVideoChunk's first argument (sample) must be of type EncodedVideoChunk.");if(t&&"object"!=typeof t)throw new TypeError("addVideoChunk's second argument (meta), when provided, must be an object.");if(void 0!==i&&(!Number.isFinite(i)||i<0))throw new TypeError("addVideoChunk's third argument (timestamp), when provided, must be a non-negative real number.");if(void 0!==s&&!Number.isFinite(s))throw new TypeError("addVideoChunk's fourth argument (compositionTimeOffset), when provided, must be a real number.");let a=new Uint8Array(e.byteLength);e.copyTo(a),this.addVideoChunkRaw(a,e.type,i??e.timestamp,e.duration,t,s)}addVideoChunkRaw(e,t,i,s,a,n){if(!(e instanceof Uint8Array))throw new TypeError("addVideoChunkRaw's first argument (data) must be an instance of Uint8Array.");if("key"!==t&&"delta"!==t)throw new TypeError("addVideoChunkRaw's second argument (type) must be either 'key' or 'delta'.");if(!Number.isFinite(i)||i<0)throw new TypeError("addVideoChunkRaw's third argument (timestamp) must be a non-negative real number.");if(!Number.isFinite(s)||s<0)throw new TypeError("addVideoChunkRaw's fourth argument (duration) must be a non-negative real number.");if(a&&"object"!=typeof a)throw new TypeError("addVideoChunkRaw's fifth argument (meta), when provided, must be an object.");if(void 0!==n&&!Number.isFinite(n))throw new TypeError("addVideoChunkRaw's sixth argument (compositionTimeOffset), when provided, must be a real number.");if(h(this,At,Mt).call(this),!r(this,Je).video)throw new Error("No video track declared.");if("object"==typeof r(this,Je).fastStart&&r(this,Ye).samples.length===r(this,Je).fastStart.expectedVideoChunks)throw new Error(`Cannot add more video chunks than specified in 'fastStart' (${r(this,Je).fastStart.expectedVideoChunks}).`);let o=h(this,wt,gt).call(this,r(this,Ye),e,t,i,s,a,n);if("fragmented"===r(this,Je).fastStart&&r(this,Ze)){for(;r(this,at).length>0&&r(this,at)[0].decodeTimestamp<=o.decodeTimestamp;){let e=r(this,at).shift();h(this,bt,yt).call(this,r(this,Ze),e)}o.decodeTimestamp<=r(this,Ze).lastDecodeTimestamp?h(this,bt,yt).call(this,r(this,Ye),o):r(this,st).push(o)}else h(this,bt,yt).call(this,r(this,Ye),o)}addAudioChunk(e,t,i){if(!(e instanceof EncodedAudioChunk))throw new TypeError("addAudioChunk's first argument (sample) must be of type EncodedAudioChunk.");if(t&&"object"!=typeof t)throw new TypeError("addAudioChunk's second argument (meta), when provided, must be an object.");if(void 0!==i&&(!Number.isFinite(i)||i<0))throw new TypeError("addAudioChunk's third argument (timestamp), when provided, must be a non-negative real number.");let s=new Uint8Array(e.byteLength);e.copyTo(s),this.addAudioChunkRaw(s,e.type,i??e.timestamp,e.duration,t)}addAudioChunkRaw(e,t,i,s,a){if(!(e instanceof Uint8Array))throw new TypeError("addAudioChunkRaw's first argument (data) must be an instance of Uint8Array.");if("key"!==t&&"delta"!==t)throw new TypeError("addAudioChunkRaw's second argument (type) must be either 'key' or 'delta'.");if(!Number.isFinite(i)||i<0)throw new TypeError("addAudioChunkRaw's third argument (timestamp) must be a non-negative real number.");if(!Number.isFinite(s)||s<0)throw new TypeError("addAudioChunkRaw's fourth argument (duration) must be a non-negative real number.");if(a&&"object"!=typeof a)throw new TypeError("addAudioChunkRaw's fifth argument (meta), when provided, must be an object.");if(h(this,At,Mt).call(this),!r(this,Je).audio)throw new Error("No audio track declared.");if("object"==typeof r(this,Je).fastStart&&r(this,Ze).samples.length===r(this,Je).fastStart.expectedAudioChunks)throw new Error(`Cannot add more audio chunks than specified in 'fastStart' (${r(this,Je).fastStart.expectedAudioChunks}).`);let n=h(this,wt,gt).call(this,r(this,Ze),e,t,i,s,a);if("fragmented"===r(this,Je).fastStart&&r(this,Ye)){for(;r(this,st).length>0&&r(this,st)[0].decodeTimestamp<=n.decodeTimestamp;){let e=r(this,st).shift();h(this,bt,yt).call(this,r(this,Ye),e)}n.decodeTimestamp<=r(this,Ye).lastDecodeTimestamp?h(this,bt,yt).call(this,r(this,Ze),n):r(this,at).push(n)}else h(this,bt,yt).call(this,r(this,Ze),n)}finalize(){if(r(this,rt))throw new Error("Cannot finalize a muxer more than once.");if("fragmented"===r(this,Je).fastStart){for(let e of r(this,st))h(this,bt,yt).call(this,r(this,Ye),e);for(let e of r(this,at))h(this,bt,yt).call(this,r(this,Ze),e);h(this,St,xt).call(this,!1)}else r(this,Ye)&&h(this,Ct,vt).call(this,r(this,Ye)),r(this,Ze)&&h(this,Ct,vt).call(this,r(this,Ze));let e=[r(this,Ye),r(this,Ze)].filter(Boolean);if("in-memory"===r(this,Je).fastStart){let t;for(let i=0;i<2;i++){let i=F(e,r(this,et)),s=r(this,Ke).measureBox(i);t=r(this,Ke).measureBox(r(this,Xe));let a=r(this,Ke).pos+s+t;for(let e of r(this,tt)){e.offset=a;for(let{data:i}of e.samples)a+=i.byteLength,t+=i.byteLength}if(a<2**32)break;t>=2**32&&(r(this,Xe).largeSize=!0)}let i=F(e,r(this,et));r(this,Ke).writeBox(i),r(this,Xe).size=t,r(this,Ke).writeBox(r(this,Xe));for(let e of r(this,tt))for(let t of e.samples)r(this,Ke).write(t.data),t.data=null}else if("fragmented"===r(this,Je).fastStart){let t=r(this,Ke).pos,i=(e=>I("mfra",null,[...e.map(Ce),ve()]))(e);r(this,Ke).writeBox(i);let s=r(this,Ke).pos-t;r(this,Ke).seek(r(this,Ke).pos-4),r(this,Ke).writeU32(s)}else{let t=r(this,Ke).offsets.get(r(this,Xe)),i=r(this,Ke).pos-t;r(this,Xe).size=i,r(this,Xe).largeSize=i>=2**32,r(this,Ke).patchBox(r(this,Xe));let s=F(e,r(this,et));if("object"==typeof r(this,Je).fastStart){r(this,Ke).seek(r(this,Qe)),r(this,Ke).writeBox(s);let e=t-r(this,Ke).pos;r(this,Ke).writeBox({type:"free",size:e})}else r(this,Ke).writeBox(s)}h(this,zt,Et).call(this),r(this,Ke).finalize(),o(this,rt,!0)}};return Je=new WeakMap,Ke=new WeakMap,Qe=new WeakMap,Xe=new WeakMap,Ye=new WeakMap,Ze=new WeakMap,et=new WeakMap,tt=new WeakMap,it=new WeakMap,st=new WeakMap,at=new WeakMap,rt=new WeakMap,nt=new WeakSet,ot=function(e){if("object"!=typeof e)throw new TypeError("The muxer requires an options object to be passed to its constructor.");if(!(e.target instanceof Ae))throw new TypeError("The target must be provided and an instance of Target.");if(e.video){if(!Ut.includes(e.video.codec))throw new TypeError(`Unsupported video codec: ${e.video.codec}`);if(!Number.isInteger(e.video.width)||e.video.width<=0)throw new TypeError(`Invalid video width: ${e.video.width}. Must be a positive integer.`);if(!Number.isInteger(e.video.height)||e.video.height<=0)throw new TypeError(`Invalid video height: ${e.video.height}. Must be a positive integer.`);const t=e.video.rotation;if("number"==typeof t&&![0,90,180,270].includes(t))throw new TypeError(`Invalid video rotation: ${t}. Has to be 0, 90, 180 or 270.`);if(Array.isArray(t)&&(9!==t.length||t.some(e=>"number"!=typeof e)))throw new TypeError(`Invalid video transformation matrix: ${t.join()}`);if(void 0!==e.video.frameRate&&(!Number.isInteger(e.video.frameRate)||e.video.frameRate<=0))throw new TypeError(`Invalid video frame rate: ${e.video.frameRate}. Must be a positive integer.`)}if(e.audio){if(!Dt.includes(e.audio.codec))throw new TypeError(`Unsupported audio codec: ${e.audio.codec}`);if(!Number.isInteger(e.audio.numberOfChannels)||e.audio.numberOfChannels<=0)throw new TypeError(`Invalid number of audio channels: ${e.audio.numberOfChannels}. Must be a positive integer.`);if(!Number.isInteger(e.audio.sampleRate)||e.audio.sampleRate<=0)throw new TypeError(`Invalid audio sample rate: ${e.audio.sampleRate}. Must be a positive integer.`)}if(e.firstTimestampBehavior&&!jt.includes(e.firstTimestampBehavior))throw new TypeError(`Invalid first timestamp behavior: ${e.firstTimestampBehavior}`);if("object"==typeof e.fastStart){if(e.video){if(void 0===e.fastStart.expectedVideoChunks)throw new TypeError("'fastStart' is an object but is missing property 'expectedVideoChunks'.");if(!Number.isInteger(e.fastStart.expectedVideoChunks)||e.fastStart.expectedVideoChunks<0)throw new TypeError("'expectedVideoChunks' must be a non-negative integer.")}if(e.audio){if(void 0===e.fastStart.expectedAudioChunks)throw new TypeError("'fastStart' is an object but is missing property 'expectedAudioChunks'.");if(!Number.isInteger(e.fastStart.expectedAudioChunks)||e.fastStart.expectedAudioChunks<0)throw new TypeError("'expectedAudioChunks' must be a non-negative integer.")}}else if(![!1,"in-memory","fragmented"].includes(e.fastStart))throw new TypeError("'fastStart' option must be false, 'in-memory', 'fragmented' or an object.");if(void 0!==e.minFragmentDuration&&(!Number.isFinite(e.minFragmentDuration)||e.minFragmentDuration<0))throw new TypeError("'minFragmentDuration' must be a non-negative number.")},ht=new WeakSet,lt=function(){var e;if(r(this,Ke).writeBox((e={holdsAvc:"avc"===r(this,Je).video?.codec,fragmented:"fragmented"===r(this,Je).fastStart}).fragmented?I("ftyp",[A("iso5"),v(512),A("iso5"),A("iso6"),A("mp41")]):I("ftyp",[A("isom"),v(512),A("isom"),e.holdsAvc?A("avc1"):[],A("mp41")])),o(this,Qe,r(this,Ke).pos),"in-memory"===r(this,Je).fastStart)o(this,Xe,V(!1));else if("fragmented"===r(this,Je).fastStart);else{if("object"==typeof r(this,Je).fastStart){let e=h(this,dt,ft).call(this);r(this,Ke).seek(r(this,Ke).pos+e)}o(this,Xe,V(!0)),r(this,Ke).writeBox(r(this,Xe))}h(this,zt,Et).call(this)},dt=new WeakSet,ft=function(){if("object"!=typeof r(this,Je).fastStart)return;let e=0,t=[r(this,Je).fastStart.expectedVideoChunks,r(this,Je).fastStart.expectedAudioChunks];for(let i of t)i&&(e+=8*Math.ceil(2/3*i),e+=4*i,e+=12*Math.ceil(2/3*i),e+=4*i,e+=8*i);return e+=4096,e},ut=new WeakSet,mt=function(){if(r(this,Je).video&&o(this,Ye,{id:1,info:{type:"video",codec:r(this,Je).video.codec,width:r(this,Je).video.width,height:r(this,Je).video.height,rotation:r(this,Je).video.rotation??0,decoderConfig:null},timescale:r(this,Je).video.frameRate??57600,samples:[],finalizedChunks:[],currentChunk:null,firstDecodeTimestamp:void 0,lastDecodeTimestamp:-1,timeToSampleTable:[],compositionTimeOffsetTable:[],lastTimescaleUnits:null,lastSample:null,compactlyCodedChunkTable:[]}),r(this,Je).audio&&(o(this,Ze,{id:r(this,Je).video?2:1,info:{type:"audio",codec:r(this,Je).audio.codec,numberOfChannels:r(this,Je).audio.numberOfChannels,sampleRate:r(this,Je).audio.sampleRate,decoderConfig:null},timescale:r(this,Je).audio.sampleRate,samples:[],finalizedChunks:[],currentChunk:null,firstDecodeTimestamp:void 0,lastDecodeTimestamp:-1,timeToSampleTable:[],compositionTimeOffsetTable:[],lastTimescaleUnits:null,lastSample:null,compactlyCodedChunkTable:[]}),"aac"===r(this,Je).audio.codec)){let e=h(this,pt,ct).call(this,2,r(this,Je).audio.sampleRate,r(this,Je).audio.numberOfChannels);r(this,Ze).info.decoderConfig={codec:r(this,Je).audio.codec,description:e,numberOfChannels:r(this,Je).audio.numberOfChannels,sampleRate:r(this,Je).audio.sampleRate}}},pt=new WeakSet,ct=function(e,t,i){let s=[96e3,88200,64e3,48e3,44100,32e3,24e3,22050,16e3,12e3,11025,8e3,7350].indexOf(t),a=i,r="";r+=e.toString(2).padStart(5,"0"),r+=s.toString(2).padStart(4,"0"),15===s&&(r+=t.toString(2).padStart(24,"0")),r+=a.toString(2).padStart(4,"0");let n=8*Math.ceil(r.length/8);r=r.padEnd(n,"0");let o=new Uint8Array(r.length/8);for(let e=0;e<r.length;e+=8)o[e/8]=parseInt(r.slice(e,e+8),2);return o},wt=new WeakSet,gt=function(e,t,i,s,a,r,n){let o=s/1e6,l=(s-(n??0))/1e6,d=a/1e6,f=h(this,kt,Tt).call(this,o,l,e);return o=f.presentationTimestamp,l=f.decodeTimestamp,r?.decoderConfig&&(null===e.info.decoderConfig?e.info.decoderConfig=r.decoderConfig:Object.assign(e.info.decoderConfig,r.decoderConfig)),{presentationTimestamp:o,decodeTimestamp:l,duration:d,data:t,size:t.byteLength,type:i,timescaleUnitsToNextSample:O(d,e.timescale)}},bt=new WeakSet,yt=function(e,t){"fragmented"!==r(this,Je).fastStart&&e.samples.push(t);const i=O(t.presentationTimestamp-t.decodeTimestamp,e.timescale);if(null!==e.lastTimescaleUnits){let s=O(t.decodeTimestamp,e.timescale,!1),a=Math.round(s-e.lastTimescaleUnits);if(e.lastTimescaleUnits+=a,e.lastSample.timescaleUnitsToNextSample=a,"fragmented"!==r(this,Je).fastStart){let t=M(e.timeToSampleTable);1===t.sampleCount?(t.sampleDelta=a,t.sampleCount++):t.sampleDelta===a?t.sampleCount++:(t.sampleCount--,e.timeToSampleTable.push({sampleCount:2,sampleDelta:a}));const s=M(e.compositionTimeOffsetTable);s.sampleCompositionTimeOffset===i?s.sampleCount++:e.compositionTimeOffsetTable.push({sampleCount:1,sampleCompositionTimeOffset:i})}}else e.lastTimescaleUnits=0,"fragmented"!==r(this,Je).fastStart&&(e.timeToSampleTable.push({sampleCount:1,sampleDelta:O(t.duration,e.timescale)}),e.compositionTimeOffsetTable.push({sampleCount:1,sampleCompositionTimeOffset:i}));e.lastSample=t;let s=!1;if(e.currentChunk){let i=t.presentationTimestamp-e.currentChunk.startTimestamp;if("fragmented"===r(this,Je).fastStart){let a=r(this,Ye)??r(this,Ze);const n=r(this,Je).minFragmentDuration??1;e===a&&"key"===t.type&&i>=n&&(s=!0,h(this,St,xt).call(this))}else s=i>=.5}else s=!0;s&&(e.currentChunk&&h(this,Ct,vt).call(this,e),e.currentChunk={startTimestamp:t.presentationTimestamp,samples:[]}),e.currentChunk.samples.push(t)},kt=new WeakSet,Tt=function(e,t,i){const s="strict"===r(this,Je).firstTimestampBehavior,a=-1===i.lastDecodeTimestamp;if(s&&a&&0!==t)throw new Error(`The first chunk for your media track must have a timestamp of 0 (received DTS=${t}).Non-zero first timestamps are often caused by directly piping frames or audio data from a MediaStreamTrack into the encoder. Their timestamps are typically relative to the age of thedocument, which is probably what you want.\n\nIf you want to offset all timestamps of a track such that the first one is zero, set firstTimestampBehavior: 'offset' in the options.\n`);if("offset"===r(this,Je).firstTimestampBehavior||"cross-track-offset"===r(this,Je).firstTimestampBehavior){let s;void 0===i.firstDecodeTimestamp&&(i.firstDecodeTimestamp=t),s="offset"===r(this,Je).firstTimestampBehavior?i.firstDecodeTimestamp:Math.min(r(this,Ye)?.firstDecodeTimestamp??1/0,r(this,Ze)?.firstDecodeTimestamp??1/0),t-=s,e-=s}if(t<i.lastDecodeTimestamp)throw new Error(`Timestamps must be monotonically increasing (DTS went from ${1e6*i.lastDecodeTimestamp} to ${1e6*t}).`);return i.lastDecodeTimestamp=t,{presentationTimestamp:e,decodeTimestamp:t}},Ct=new WeakSet,vt=function(e){if("fragmented"===r(this,Je).fastStart)throw new Error("Can't finalize individual chunks if 'fastStart' is set to 'fragmented'.");if(e.currentChunk)if(e.finalizedChunks.push(e.currentChunk),r(this,tt).push(e.currentChunk),0!==e.compactlyCodedChunkTable.length&&M(e.compactlyCodedChunkTable).samplesPerChunk===e.currentChunk.samples.length||e.compactlyCodedChunkTable.push({firstChunk:e.finalizedChunks.length,samplesPerChunk:e.currentChunk.samples.length}),"in-memory"!==r(this,Je).fastStart){e.currentChunk.offset=r(this,Ke).pos;for(let t of e.currentChunk.samples)r(this,Ke).write(t.data),t.data=null;h(this,zt,Et).call(this)}else e.currentChunk.offset=0},St=new WeakSet,xt=function(e=!0){if("fragmented"!==r(this,Je).fastStart)throw new Error("Can't finalize a fragment unless 'fastStart' is set to 'fragmented'.");let t=[r(this,Ye),r(this,Ze)].filter(e=>e&&e.currentChunk);if(0===t.length)return;let i=(s=this,a=it,{set _(e){o(s,a,e,n)},get _(){return r(s,a,l)}})._++;var s,a,n,l;if(1===i){let e=F(t,r(this,et),!0);r(this,Ke).writeBox(e)}let d=r(this,Ke).pos,f=ce(i,t);r(this,Ke).writeBox(f);{let e=V(!1),i=0;for(let e of t)for(let t of e.currentChunk.samples)i+=t.size;let s=r(this,Ke).measureBox(e)+i;s>=2**32&&(e.largeSize=!0,s=r(this,Ke).measureBox(e)+i),e.size=s,r(this,Ke).writeBox(e)}for(let e of t){e.currentChunk.offset=r(this,Ke).pos,e.currentChunk.moofOffset=d;for(let t of e.currentChunk.samples)r(this,Ke).write(t.data),t.data=null}let u=r(this,Ke).pos;r(this,Ke).seek(r(this,Ke).offsets.get(f));let m=ce(i,t);r(this,Ke).writeBox(m),r(this,Ke).seek(u);for(let e of t)e.finalizedChunks.push(e.currentChunk),r(this,tt).push(e.currentChunk),e.currentChunk=null;e&&h(this,zt,Et).call(this)},zt=new WeakSet,Et=function(){r(this,Ke)instanceof Ge&&r(this,Ke).flush()},At=new WeakSet,Mt=function(){if(r(this,rt))throw new Error("Cannot add new video or audio chunks after the file has been finalized.")},Wt=l,((a,r,n,o)=>{if(r&&"object"==typeof r||"function"==typeof r)for(let h of i(r))s.call(a,h)||h===n||e(a,h,{get:()=>r[h],enumerable:!(o=t(r,h))||o.enumerable});return a})(e({},"__esModule",{value:!0}),Wt)})();"object"==typeof module&&"object"==typeof module.exports&&Object.assign(module.exports,Mp4Muxer);
+</script>
+<script>
+/* ================= utilities ================= */
+const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>{t=clamp(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;};
+const easeOut=t=>{t=clamp(t);return 1-Math.pow(1-t,3);};
+const easeIn=t=>{t=clamp(t);return t*t*t;};
+const seg=(u,a,b)=>clamp((u-a)/(b-a));
+const lerpPt=(a,b,t)=>({x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t)});
+function kf(u,pts){
+  if(u<=pts[0][0]) return {x:pts[0][1],y:pts[0][2]};
+  for(let i=1;i<pts.length;i++){
+    if(u<=pts[i][0]){const a=pts[i-1],b=pts[i];const t=ease((u-a[0])/(b[0]-a[0]||1));return {x:lerp(a[1],b[1],t),y:lerp(a[2],b[2],t)};}
+  }
+  const l=pts[pts.length-1];return {x:l[1],y:l[2]};
+}
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const nz=x=>Math.sin(x*1.7)*.5+Math.sin(x*3.1+1.3)*.3+Math.sin(x*7.3+.7)*.2;
+
+const W=1600,H=900;
+/* ================= canvas, camera, labels ================= */
+const cv=document.getElementById('cv');let ctx=cv.getContext('2d');
+let dpr=1,cssW=960,cssH=540,fit=.6;
+let cam={x:800,y:450,s:1},VX0=0,VX1=W,VY0=0,VY1=H;
+let T=0,TT=0,CUR=0,U=0,SHOWLAB=true;
+let FONT='"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+let COND='"Barlow Condensed","Arial Narrow","Noto Sans TC","Noto Sans CJK TC",sans-serif';
+const TAU=Math.PI*2;
+
+function applyCam(c){
+  cam=c;const k=fit*c.s;
+  ctx.setTransform(dpr*k,0,0,dpr*k,dpr*(cssW/2-c.x*k),dpr*(cssH/2-c.y*k));
+  VX0=c.x-cssW/2/k-6;VX1=c.x+cssW/2/k+6;VY0=c.y-cssH/2/k-6;VY1=c.y+cssH/2/k+6;
+}
+function toScreen(x,y){const k=fit*cam.s;return {x:cssW/2+(x-cam.x)*k,y:cssH/2+(y-cam.y)*k};}
+function screenSpace(){ctx.setTransform(dpr,0,0,dpr,0,0);}
+
+const LQ=[];
+function lab(x,y,text,o){
+  o=o||{};if(!SHOWLAB)return;const a=o.a===undefined?1:o.a;if(a<=.01)return;
+  LQ.push({x,y,text:tr(text),dx:o.dx===undefined?0:o.dx,dy:o.dy===undefined?-40:o.dy,a,st:o.st||'n',minor:!!o.minor});
+}
+function drawLabels(){
+  screenSpace();
+  const f=clamp(cssW/100,10,13.5),sc=clamp(cssW/1100,.6,1.15);
+  ctx.font=`500 ${f}px ${FONT}`;ctx.textBaseline='middle';ctx.textAlign='left';
+  for(const L of LQ){
+    if(L.minor&&cssW<760)continue;
+    const p=toScreen(L.x,L.y),qx=p.x+L.dx*sc,qy=p.y+L.dy*sc;
+    if(p.x<-8||p.x>cssW+8||p.y<-8||p.y>cssH+8)continue;
+    ctx.globalAlpha=L.a;
+    const tw=ctx.measureText(L.text).width,ph=f*1.8,pw=tw+f*1.2;
+    let bx,by;
+    if(L.dy===0){bx=L.dx>=0?qx:qx-pw;by=qy-ph/2;}
+    else{bx=qx-pw/2;by=L.dy<0?qy-ph:qy;}
+    bx=clamp(bx,4,cssW-pw-4);by=clamp(by,4,cssH-ph-4);
+    if(L.dx||L.dy){
+      const ex=clamp(qx,bx,bx+pw),ey=clamp(qy,by,by+ph);
+      ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=1.3;
+      ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(ex,ey);ctx.stroke();
+      ctx.beginPath();ctx.arc(p.x,p.y,2.6,0,TAU);ctx.fillStyle='#fff';ctx.fill();
+      ctx.lineWidth=1;ctx.strokeStyle='rgba(8,32,45,.8)';ctx.stroke();
+    }
+    let bg='rgba(9,31,44,.88)',fg='#fff';
+    if(L.st==='w'){bg='#e8572a';}
+    else if(L.st==='s'){bg='#f2c230';fg='#13232e';}
+    else if(L.st==='l'){bg='rgba(255,255,255,.93)';fg='#13232e';}
+    else if(L.st==='g'){bg='#1f7f5c';}
+    rrp(bx,by,pw,ph,ph/2);ctx.fillStyle=bg;ctx.fill();
+    ctx.fillStyle=fg;ctx.fillText(L.text,bx+f*.6,by+ph/2+.5);
+  }
+  ctx.globalAlpha=1;LQ.length=0;
+}
+
+/* ================= small helpers ================= */
+function rrp(x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function box(x,y,w,h,f,s,lw){ctx.fillStyle=f;ctx.fillRect(x,y,w,h);if(s){ctx.strokeStyle=s;ctx.lineWidth=lw||1;ctx.strokeRect(x,y,w,h);}}
+function ln(p,s,lw){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.strokeStyle=s;ctx.lineWidth=lw||1;ctx.stroke();}
+function poly(p,f,s,lw){ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.closePath();if(f){ctx.fillStyle=f;ctx.fill();}if(s){ctx.strokeStyle=s;ctx.lineWidth=lw||1;ctx.stroke();}}
+function circ(x,y,r,f,s,lw){ctx.beginPath();ctx.arc(x,y,Math.max(.1,r),0,TAU);if(f){ctx.fillStyle=f;ctx.fill();}if(s){ctx.strokeStyle=s;ctx.lineWidth=lw||1;ctx.stroke();}}
+function wins(x,y,n,dx,w,h,col){ctx.fillStyle=col||'#1c3444';for(let i=0;i<n;i++)ctx.fillRect(x+i*dx,y,w,h);}
+function rail(x0,x1,y,h,col){ctx.strokeStyle=col||'rgba(40,50,60,.8)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(x0,y-h);ctx.lineTo(x1,y-h);for(let x=x0;x<=x1+.1;x+=6){ctx.moveTo(x,y);ctx.lineTo(x,y-h);}ctx.stroke();}
+function person(x,y,col,s){s=s||1;ctx.fillStyle=col||'#e8572a';ctx.fillRect(x-1.6*s,y-7*s,3.2*s,5*s);ctx.fillStyle='#223';ctx.fillRect(x-1.4*s,y-2*s,1.1*s,2*s);ctx.fillRect(x+.3*s,y-2*s,1.1*s,2*s);circ(x,y-8.6*s,1.6*s,'#f0c9a0');ctx.fillStyle='#fff';ctx.fillRect(x-1.8*s,y-10.6*s,3.6*s,1.2*s);}
+function alphaDo(a,fn){if(a<=.001)return;const g=ctx.globalAlpha;ctx.globalAlpha=g*clamp(a);fn();ctx.globalAlpha=g;}
+function bez(p0,p1,p2,p3,t){const m=1-t;return {x:m*m*m*p0.x+3*m*m*t*p1.x+3*m*t*t*p2.x+t*t*t*p3.x,y:m*m*m*p0.y+3*m*m*t*p1.y+3*m*t*t*p2.y+t*t*t*p3.y};}
+
+/* ================= crane ================= */
+function crane(px,py,L,hx,hy,o){
+  o=o||{};const col=o.col||'#e9b21f';
+  let dx=hx-px;const m=L*.985;dx=clamp(dx,-m,m);
+  const tx=px+dx,ty=py-Math.sqrt(L*L-dx*dx);hy=Math.max(hy,ty+14);
+  const w=o.w||Math.max(4,L*.028),ang=Math.atan2(ty-py,tx-px),nx=-Math.sin(ang)*w/2,ny=Math.cos(ang)*w/2;
+  const back=dx>=0?-1:1,ax=px+back*w*2,ay=py-w*3.4;
+  ln([px,py,ax,ay],'#3d4750',2);ln([ax,ay,tx,ty],'rgba(30,35,40,.75)',.9);ln([ax,ay,tx+nx*.3,ty+ny*.3],'rgba(30,35,40,.5)',.7);
+  if(o.solid){poly([px+nx,py+ny,tx+nx*.4,ty+ny*.4,tx-nx*.4,ty-ny*.4,px-nx,py-ny],col,'rgba(0,0,0,.35)',1);}
+  else{
+    const len=Math.hypot(tx-px,ty-py),n=Math.max(3,Math.floor(len/(w*1.3)));
+    ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.4,w*.3);ctx.beginPath();
+    ctx.moveTo(px+nx,py+ny);ctx.lineTo(tx+nx*.35,ty+ny*.35);ctx.moveTo(px-nx,py-ny);ctx.lineTo(tx-nx*.35,ty-ny*.35);ctx.stroke();
+    ctx.lineWidth=.8;ctx.beginPath();
+    for(let i=0;i<n;i++){const k0=i/n,k1=(i+1)/n,s0=lerp(1,.35,k0),s1=lerp(1,.35,k1);
+      const a={x:lerp(px,tx,k0)+nx*s0*(i%2?1:-1),y:lerp(py,ty,k0)+ny*s0*(i%2?1:-1)},b={x:lerp(px,tx,k1)+nx*s1*(i%2?-1:1),y:lerp(py,ty,k1)+ny*s1*(i%2?-1:1)};
+      ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}
+    ctx.stroke();
+  }
+  circ(tx,ty,w*.45,'#3d4750');
+  ln([tx,ty,tx,hy-8],'rgba(25,28,32,.9)',1.1);
+  box(tx-4.5,hy-11,9,7,'#2b3137');ctx.strokeStyle='#2b3137';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(tx,hy-4);ctx.lineTo(tx,hy-1);ctx.arc(tx-2,hy-1,2,0,Math.PI);ctx.stroke();
+  return {x:tx,y:ty,hy};
+}
+function slings(hx,hy,pts){ctx.strokeStyle='rgba(30,30,30,.8)';ctx.lineWidth=.8;ctx.beginPath();for(let i=0;i<pts.length;i+=2){ctx.moveTo(hx,hy);ctx.lineTo(pts[i],pts[i+1]);}ctx.stroke();}
+
+/* ================= scene helpers ================= */
+let SC=0,SU=0;
+const uc=i=>SC>i?1:SC<i?0:SU;
+const band=(u,a,b,f)=>{f=f||.03;return seg(u,a,a+f)*(1-seg(u,b-f,b));};
+const TQ=[];
+function tick(x,y,t,al){TQ.push({x,y,t,al:al||'left'});}
+function drawTicks(){
+  screenSpace();const f=clamp(cssW/105,9,13);ctx.font=`600 ${f}px ${COND}`;ctx.textBaseline='middle';
+  for(const q of TQ){const p=toScreen(q.x,q.y),t=tr(q.t);ctx.textAlign=q.al;ctx.fillStyle='rgba(8,32,45,.7)';ctx.fillText(t,p.x+1,p.y+1);ctx.fillStyle='#fff';ctx.fillText(t,p.x,p.y);}
+  TQ.length=0;ctx.textAlign='left';
+}
+function arrowR(x,y,L,col){ln([x,y,x+L,y],col,2);poly([x+L+6,y,x+L-1,y-4,x+L-1,y+4],col);}
+function partial(P,f){
+  if(f>=1)return P.slice();if(f<=0)return [P[0]];
+  let tot=0;const d=[];for(let i=1;i<P.length;i++){const l=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);d.push(l);tot+=l;}
+  let want=tot*f;const out=[P[0]];
+  for(let i=1;i<P.length;i++){if(want>=d[i-1]){out.push(P[i]);want-=d[i-1];}else{const t=want/d[i-1];out.push({x:lerp(P[i-1].x,P[i].x,t),y:lerp(P[i-1].y,P[i].y,t)});break;}}
+  return out;
+}
+function pathLine(P,col,lw,dash){if(!P||P.length<2)return;ctx.beginPath();ctx.moveTo(P[0].x,P[0].y);for(let i=1;i<P.length;i++)ctx.lineTo(P[i].x,P[i].y);if(dash)ctx.setLineDash(dash);ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineJoin='round';ctx.stroke();ctx.setLineDash([]);}
+function drawCable(P){if(!P||P.length<2)return;pathLine(P,'#121416',3.6);pathLine(P,'#e8a33a',.9,[6,8]);}
+function ring(x,y,r,col,lw){ctx.beginPath();ctx.arc(x,y,Math.max(.1,r),0,TAU);ctx.strokeStyle=col;ctx.lineWidth=lw||1.5;ctx.stroke();}
+
+/* ================= HUD ================= */
+const HK=()=>clamp(cssW/1200,.62,1.15);
+let HUDW=0;
+function hudPanel(w,h,title,a,fn){
+  if(cssW<600||a<=.01||!SHOWLAB)return;
+  const k=HK(),x=cssW-(w+14)*k,y=34*k;
+  screenSpace();ctx.save();ctx.globalAlpha=clamp(a);ctx.translate(x,y);ctx.scale(k,k);
+  rrp(0,0,w,h,10);ctx.fillStyle='rgba(7,27,39,.86)';ctx.fill();ctx.strokeStyle='rgba(255,255,255,.14)';ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle='#f2c230';ctx.font=`700 13px ${FONT}`;ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.fillText(tr(title),14,23,w-28);
+  HUDW=w;try{fn(w,h);}finally{HUDW=0;}ctx.restore();
+}
+function hrow(y,label,val,w,col){label=tr(label);val=tr(val);ctx.textBaseline='alphabetic';ctx.font=`700 17px ${COND}`;const vw=ctx.measureText(val).width;ctx.textAlign='left';ctx.font=`500 12px ${FONT}`;ctx.fillStyle='rgba(227,236,238,.78)';ctx.fillText(label,14,y,Math.max(24,w-36-vw));ctx.textAlign='right';ctx.font=`700 17px ${COND}`;ctx.fillStyle=col||'#fff';ctx.fillText(val,w-14,y);ctx.textAlign='left';}
+function hbar(x,y,w,f,col){rrp(x,y,w,6,3);ctx.fillStyle='rgba(255,255,255,.14)';ctx.fill();if(f>0){rrp(x,y,Math.max(6,w*clamp(f)),6,3);ctx.fillStyle=col||'#f2c230';ctx.fill();}}
+function htext(x,y,t,size,col,weight,font,align){t=tr(t);const al=align||'left';ctx.textBaseline='alphabetic';ctx.textAlign=al;ctx.font=`${weight||500} ${size}px ${font||FONT}`;ctx.fillStyle=col||'#fff';
+  if(HUDW){const mw=al==='left'?HUDW-x-10:al==='right'?x-10:Math.min(x,HUDW-x)*2-10;if(mw>8){ctx.fillText(t,x,y,mw);ctx.textAlign='left';return;}}
+  ctx.fillText(t,x,y);ctx.textAlign='left';}
+
+/* ================= i18n =================
+   Every visible string is written in Traditional Chinese in the episode code and translated at draw time.
+   DICT maps the Chinese string to [English, Japanese]; kits and episode files add entries with
+   Object.assign(DICT,{...}). trf() handles strings with changing numbers: trf('第 {n} 天',{n:3}).
+   UI holds interface strings as [zh, en, ja]. */
+const LANGS=['zh','en','ja'];
+let LANG='zh',LI=-1;
+const DICT={};
+const UI={"secAnim": ["動畫", "Animation", "アニメーション"], "scaleNote": ["示意圖：比例經過調整", "Schematic: not to scale", "模式図：縮尺は調整しています"], "credit": ["勤益科大 劉瑞弘老師研究室", "NCUT · Prof. Liu's Lab", "勤益科技大学 劉瑞弘研究室"], "creditFull": ["國立勤益科技大學 智慧自動化工程系 劉瑞弘老師研究室 製作", "Produced by Prof. Liu's Lab, Department of Intelligent Automation Engineering, National Chin-Yi University of Technology", "制作：国立勤益科技大学 スマートオートメーション工学科 劉瑞弘研究室"], "prev": ["上一個分鏡", "Previous shot", "前のシーン"], "next": ["下一個分鏡", "Next shot", "次のシーン"], "play": ["播放", "Play", "再生"], "pause": ["暫停", "Pause", "一時停止"], "replay": ["重新播放", "Replay", "もう一度再生"], "progress": ["播放進度", "Playback position", "再生位置"], "speed": ["播放速度", "Playback speed", "再生速度"], "labels": ["標註", "Labels", "ラベル"], "labelsTip": ["顯示／隱藏標註", "Show or hide labels", "ラベルの表示／非表示"], "full": ["全螢幕", "Full screen", "全画面"], "chapNav": ["分鏡", "Shots", "シーン"], "chapHead": ["本集分鏡", "Shots in this episode", "このエピソードのシーン"], "langGroup": ["介面語言", "Interface language", "表示言語"], "sep": ["，", ", ", "、"], "rec": ["匯出影片", "Export video", "動画を書き出す"], "recTitle": ["錄製 MP4 影片", "Record an MP4 video", "MP4 動画を書き出す"], "recIntro": ["逐格離線算繪，不會掉格，也不必等動畫即時播完。語言與標註設定沿用目前畫面。", "Frames are rendered offline one at a time, so nothing drops and you don't wait for real-time playback. Language and label settings follow the current view.", "フレームを1枚ずつオフラインで描画するため、コマ落ちがなく、リアルタイム再生を待つ必要もありません。言語とラベルの設定は現在の表示に従います。"], "optSpeed": ["影片速度", "Video speed", "再生速度"], "optRange": ["範圍", "Range", "範囲"], "rangeAll": ["全片", "Whole animation", "全編"], "rangeChap": ["目前分鏡", "Current shot", "現在のシーン"], "optRes": ["解析度", "Resolution", "解像度"], "optFps": ["影格率", "Frame rate", "フレームレート"], "sum": ["影片長度 {d}，共 {f} 格，檔案最多約 {m} MB", "Length {d}, {f} frames, up to about {m} MB", "長さ {d}、{f} フレーム、最大約 {m} MB"], "sumChap": ["（{c}）", " ({c})", "（{c}）"], "start": ["開始錄製", "Start recording", "書き出し開始"], "again": ["再錄一次", "Record again", "もう一度書き出す"], "cancel": ["取消", "Cancel", "キャンセル"], "close": ["關閉", "Close", "閉じる"], "download": ["下載 MP4", "Download MP4", "MP4 をダウンロード"], "stPrep": ["準備編碼器…", "Preparing the encoder…", "エンコーダーを準備中…"], "stRun": ["算繪中 {p}%，剩餘約 {e}", "Rendering {p}%, about {e} left", "描画中 {p}%、残り約 {e}"], "stFin": ["封裝 MP4…", "Writing the MP4…", "MP4 を生成中…"], "stDone": ["完成：{s} MB，已開始下載。", "Done: {s} MB. The download has started.", "完了：{s} MB。ダウンロードを開始しました。"], "stCancel": ["已取消錄製。", "Recording cancelled.", "書き出しをキャンセルしました。"], "stNoSup": ["這個瀏覽器不支援 WebCodecs 影片編碼，請改用最新版的 Chrome、Edge 或 Safari。", "This browser does not support WebCodecs video encoding. Please use a recent Chrome, Edge or Safari.", "このブラウザーは WebCodecs による動画エンコードに対応していません。最新版の Chrome、Edge、Safari をご利用ください。"], "stNoCodec": ["找不到可用的影片編碼設定，請試試較低的解析度或影格率，或改用最新版 Chrome、Edge、Safari。", "No usable video encoder setting was found. Try a lower resolution or frame rate, or a recent Chrome, Edge or Safari.", "使用できる動画エンコード設定が見つかりません。解像度やフレームレートを下げるか、最新版の Chrome、Edge、Safari をお試しください。"], "stAlt": ["（此瀏覽器沒有 H.264 編碼器，改以 {c} 編碼；Chrome、Firefox、VLC 可播放，QuickTime 可能無法播放。）", "(This browser has no H.264 encoder, so the video uses {c}. It plays in Chrome, Firefox and VLC, but possibly not in QuickTime.)", "（このブラウザーには H.264 エンコーダーがないため {c} で書き出しました。Chrome、Firefox、VLC では再生できますが、QuickTime では再生できない場合があります。）"], "stErr": ["錄製失敗：", "Recording failed: ", "書き出しに失敗しました："], "keepTab": ["錄製期間請保持此分頁開啟。", "Keep this tab open while recording.", "書き出し中はこのタブを開いたままにしてください。"], "factsAria": ["重點數字", "Key figures", "主な数字"], "factsHead": ["本集重點數字", "Key figures", "このエピソードの主な数字"], "series": ["{s} 第 {n} 集（共 {t} 集）", "{s}, episode {n} of {t}", "{s} 第 {n} 話（全 {t} 話）"], "seriesOne": ["{s} 第 {n} 集", "{s}, episode {n}", "{s} 第 {n} 話"], "shotOf": ["{i}／{n}", "{i}/{n}", "{i}／{n}"]};
+const CJK_RE=/[\u3000-\u9fff\uff00-\uffef]/;
+const TPAT=[
+  [/^量測第 (\d+) 天$/,m=>[`Day ${m[1]}`,`計測 ${m[1]} 日目`]],
+  [/^第 (\d+) 段塔架$/,m=>[`Tower section ${m[1]}`,`タワー第 ${m[1]} 段`]],
+  [/^第 (\d+) 支葉片$/,m=>[`Blade ${m[1]}`,`ブレード ${m[1]} 枚目`]]
+];
+function tr(s){
+  if(LI<0||typeof s!=='string'||!CJK_RE.test(s))return s;
+  const d=DICT[s];if(d)return d[LI];
+  for(const [re,f] of TPAT){const m=s.match(re);if(m)return f(m)[LI];}
+  if(s.indexOf('\u3000')>=0)return s.split('\u3000').map(tr).join('   ');
+  return s;
+}
+function trf(k,v){let s=tr(k);for(const x in v)s=s.split('{'+x+'}').join(v[x]);return s;}
+function ui(k,vars){const a=UI[k];let s=a?a[LI+1]:k;if(vars)for(const v in vars)s=s.split('{'+v+'}').join(vars[v]);return s;}
+const FONT_TC='"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+const FONT_JP='"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic","Meiryo","Noto Sans TC",system-ui,sans-serif';
+const LANG_KEY='rea-lang';
+/* strings intentionally shown in Chinese in other languages (e.g. bilingual subtitles); qa.py ignores them */
+const QA_KEEP=[];
+
+/* ================= LAND & OPEN-SEA KIT =================
+   Generic backgrounds for topics that are not the offshore-wind coastal section:
+   solar farms, onshore wind, storage, hydrogen, wave/tidal energy.
+   World is 1600×900; GY is the default ground line. */
+const GY=600;
+const LCLOUDS=(()=>{const r=rng(17),a=[];for(let i=0;i<9;i++)a.push({x:r()*2400-400,y:40+r()*200,s:.5+r()*.8,sp:3+r()*5});return a;})();
+function lcloud(x,y,s){ctx.beginPath();[[0,0,26],[26,-12,31],[56,-5,25],[80,4,18],[-24,6,17]].forEach(([dx,dy,r])=>{ctx.moveTo(x+dx*s+r*s,y+dy*s);ctx.arc(x+dx*s,y+dy*s,r*s,0,TAU);});ctx.fillStyle='rgba(255,255,255,.9)';ctx.fill();}
+/* sky down to horizon hy; o.sun={x,y}; o.dusk 0..1 warms the colours */
+function landSky(hy,o){
+  hy=hy||GY;o=o||{};const k=o.dusk||0;
+  const g=ctx.createLinearGradient(0,VY0,0,hy);
+  g.addColorStop(0,k?`rgb(${lerp(79,60,k)|0},${lerp(143,70,k)|0},${lerp(196,130,k)|0})`:'#4f8fc4');
+  g.addColorStop(.6,k?`rgb(${lerp(156,220,k)|0},${lerp(198,130,k)|0},${lerp(223,110,k)|0})`:'#9cc6df');
+  g.addColorStop(1,k?`rgb(${lerp(226,250,k)|0},${lerp(239,190,k)|0},${lerp(242,120,k)|0})`:'#e2eff2');
+  ctx.fillStyle=g;ctx.fillRect(VX0,VY0,VX1-VX0,hy-VY0+2);
+  const sn=o.sun||{x:1280,y:120};const rg=ctx.createRadialGradient(sn.x,sn.y,8,sn.x,sn.y,220);rg.addColorStop(0,'rgba(255,248,222,.85)');rg.addColorStop(1,'rgba(255,244,214,0)');ctx.fillStyle=rg;ctx.fillRect(sn.x-230,sn.y-230,460,460);circ(sn.x,sn.y,20,'#fff8e2');
+  if(o.clouds!==false)for(const c of LCLOUDS){const x=((c.x+TT*c.sp+400)%2400)-400;if(c.y>hy-40)continue;lcloud(x,c.y,c.s);}
+}
+const groundY=x=>GY+6*Math.sin(x*.004)+3*Math.sin(x*.013);
+const LAND_LAY=[{d:0,c:'#7a9a55',n:'表土'},{d:16,c:'#a4876a',n:'黏土層'},{d:110,c:'#c4a678',n:'砂礫層'},{d:230,c:'#6d6862',n:'岩盤'}];
+/* layered ground below groundY; o.layers overrides LAND_LAY; o.grass=false hides grass */
+function drawGround(o){
+  o=o||{};const Ls=o.layers||LAND_LAY;
+  Ls.forEach((L,i)=>{ctx.beginPath();ctx.moveTo(VX0,groundY(VX0)+L.d);for(let x=VX0;x<=VX1;x+=8)ctx.lineTo(x,groundY(x)+L.d+(i?nz(x*.01+i)*4:0));ctx.lineTo(VX1,VY1+20);ctx.lineTo(VX0,VY1+20);ctx.closePath();ctx.fillStyle=L.c;ctx.fill();});
+  if(o.grass!==false){ctx.strokeStyle='#5c8a3f';ctx.lineWidth=1;ctx.beginPath();for(let x=Math.floor(VX0);x<=VX1;x+=5){const y=groundY(x);ctx.moveTo(x,y);ctx.lineTo(x+1,y-3-(x%4));}ctx.stroke();}
+}
+function landBase(){landSky();drawGround();}
+function landEnd(){}
+/* open-sea swell for wave / tidal topics: o={y:mean level,A:amplitude,L:wavelength,sp:speed,bed:seabed y} */
+function swellY(x,o){o=o||{};const A=o.A===undefined?18:o.A,L=o.L||260,sp=o.sp||1.2,y0=o.y||420;return y0+A*Math.sin(TAU*(x/L)-TT*sp)+A*.22*Math.sin(TAU*(x/(L*.43))-TT*sp*1.7);}
+function drawSwell(o){
+  o=o||{};const bed=o.bed||820;const g=ctx.createLinearGradient(0,(o.y||420)-40,0,bed);g.addColorStop(0,'#3b93bb');g.addColorStop(.5,'#1d6690');g.addColorStop(1,'#0b3858');
+  ctx.beginPath();ctx.moveTo(VX0,swellY(VX0,o));for(let x=VX0;x<=VX1;x+=6)ctx.lineTo(x,swellY(x,o));ctx.lineTo(VX1,VY1+20);ctx.lineTo(VX0,VY1+20);ctx.closePath();ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();ctx.moveTo(VX0,swellY(VX0,o));for(let x=VX0;x<=VX1;x+=6)ctx.lineTo(x,swellY(x,o));ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=1.8;ctx.stroke();
+  box(VX0,bed,VX1-VX0,VY1-bed+20,'#b59a6a');ln([VX0,bed,VX1,bed],'#a98a58',2);
+}
+function seaBase(){landSky(420,{});drawSwell();}
+/* ---- objects ---- */
+/* PV module on a post: base (x,y) on ground, panel width w, tilt in degrees facing right→left sun */
+function solarPanel(x,y,w,tilt,o){
+  o=o||{};const h=o.h||w*.45,a=-(tilt||20)*Math.PI/180;ln([x,y,x,y-h],'#8a99a3',Math.max(2,w*.05));
+  ctx.save();ctx.translate(x,y-h);ctx.rotate(a);const t=w*.06;box(-w/2,-t,w,t,'#1f3f66');
+  ctx.strokeStyle='rgba(160,200,240,.55)';ctx.lineWidth=1;ctx.beginPath();for(let i=1;i<6;i++){ctx.moveTo(-w/2+w*i/6,-t);ctx.lineTo(-w/2+w*i/6,0);}ctx.stroke();
+  box(-w/2,-t,w,1.5,'#9fc3e6');if(o.glint)box(-w/2+w*.2,-t,w*.25,1.5,'#fff');ctx.restore();
+}
+function pvRow(x0,y,n,gap,w,tilt){for(let i=0;i<n;i++)solarPanel(x0+i*gap,y,w,tilt);}
+/* side-view truck; flip=true faces left */
+function truck(x,y,flip,col,load){ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);
+  box(0,-34,90,26,col||'#e8572a');box(92,-40,34,32,'#f4f6f7');box(100,-36,18,12,'#2a3a46');box(0,-10,126,6,'#2b3137');
+  if(load)load();for(const wx of [18,44,108])circ(wx,-3,8,'#222','#555',2);ctx.restore();}
+function fence(x0,x1,y){ctx.strokeStyle='rgba(60,70,75,.7)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,y-18);ctx.lineTo(x1,y-18);ctx.moveTo(x0,y-9);ctx.lineTo(x1,y-9);for(let x=x0;x<=x1;x+=16){ctx.moveTo(x,y);ctx.lineTo(x,y-20);}ctx.stroke();}
+function cabinet(x,y,w,h,col,name){box(x,y-h,w,h,col||'#dfe5e8');ctx.strokeStyle='rgba(0,0,0,.25)';ctx.strokeRect(x,y-h,w,h);ctx.fillStyle='rgba(0,0,0,.25)';for(let i=0;i<3;i++)ctx.fillRect(x+w*.15,y-h+h*(.2+i*.22),w*.7,h*.08);}
+/* pile-driving rig for ground-mounted PV or onshore foundations */
+function pileRig(x,y,hammerY){box(x-40,y-18,80,18,'#e9b21f');for(const wx of [-26,0,26])circ(x+wx,y-2,7,'#222');ln([x+20,y-18,x+20,y-170],'#394650',4);box(x+10,hammerY-26,20,26,'#e07b27');}
+
+// KITS: land
+/* 儲能系列 第 12 集：壓縮空氣儲能與液態空氣儲能 */
+const SUB12='rgba(227,236,238,.85)';
+/* 共用物件 */
+function hall12(x,y,w,h,col){box(x,y-h,w,h,col||'#dfe5e8','rgba(0,0,0,.3)',2);box(x-6,y-h-12,w+12,12,'#8fa0aa');for(let i=0;i<Math.floor(w/46);i++)box(x+14+i*46,y-h+18,26,18,'#1c3444');}
+function pylon12(x,y){ctx.strokeStyle='#5c6770';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-28,y);ctx.lineTo(x-6,y-210);ctx.lineTo(x+6,y-210);ctx.lineTo(x+28,y);ctx.moveTo(x-40,y-175);ctx.lineTo(x+40,y-175);ctx.moveTo(x-34,y-138);ctx.lineTo(x+34,y-138);for(let k=0;k<4;k++){ctx.moveTo(x-28+k*5,y-k*46);ctx.lineTo(x+23-k*5,y-(k+1)*46);}ctx.stroke();}
+/* 壓縮機（漸窄）與膨脹渦輪（漸寬），中心 (x,y) */
+function comp12(x,y,w,h,on){poly([x-w/2,y-h/2,x+w/2,y-h*.22,x+w/2,y+h*.22,x-w/2,y+h/2],'#58b8d0',on?'#f2c230':'rgba(0,0,0,.4)',on?3:1.5);blades12(x,y,w,h,1,on);}
+function turb12(x,y,w,h,on){poly([x-w/2,y-h*.22,x+w/2,y-h/2,x+w/2,y+h/2,x-w/2,y+h*.22],'#7dffc4',on?'#f2c230':'rgba(0,0,0,.4)',on?3:1.5);blades12(x,y,w,h,-1,on);}
+function blades12(x,y,w,h,d,on){for(let i=1;i<5;i++){const f=i/5,xx=x-w/2+w*f,hh=h*(d>0?lerp(.5,.22,f):lerp(.22,.5,f))-4,s=on?Math.sin(TT*7+i)*3:0;ln([xx-s,y-hh,xx+s,y+hh],'rgba(10,35,48,.55)',2.5);}}
+/* 沿折線流動的點 */
+function flow12(P,col,n,sp,r){const L=[0];for(let i=2;i<P.length;i+=2)L.push(L[L.length-1]+Math.hypot(P[i]-P[i-2],P[i+1]-P[i-1]));const tot=L[L.length-1];
+  for(let k=0;k<n;k++){const d=((TT*sp+k/n)%1+1)%1*tot;let i=1;while(i<L.length-1&&L[i]<d)i++;const f=(d-L[i-1])/(L[i]-L[i-1]||1);circ(lerp(P[i*2-2],P[i*2],f),lerp(P[i*2-1],P[i*2+1],f),r||5,col);}}
+function pipe12(P,col,lw){ctx.lineJoin='round';ln(P,'rgba(0,0,0,.35)',(lw||9)+3);ln(P,col||'#8fa0aa',lw||9);}
+/* 儲槽，f 為液位 */
+function tank12(x,y,w,h,f,col,st){rrp(x,y,w,h,12);ctx.fillStyle='#16222b';ctx.fill();ctx.save();rrp(x+5,y+5,w-10,h-10,8);ctx.clip();box(x,y+5+(h-10)*(1-f),w,h,col);ctx.restore();rrp(x,y,w,h,12);ctx.strokeStyle=st||'#c9d1d6';ctx.lineWidth=3;ctx.stroke();}
+/* 洞穴輪廓與固定亂數氣體粒子 */
+const DOT12=(()=>{const r=rng(12),a=[];for(let i=0;i<150;i++)a.push([r()*2-1,r()*2-1,r()*6.28]);return a;})();
+function cavern12(cx,cy,rx,ry,p){
+  const path=()=>{ctx.beginPath();for(let i=0;i<=48;i++){const a=i/48*TAU,k=1+.05*Math.sin(a*5+1)+.035*Math.sin(a*9),x=cx+Math.cos(a)*rx*k,y=cy+Math.sin(a)*ry*k;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();};
+  path();ctx.fillStyle='#12303f';ctx.fill();ctx.save();path();ctx.clip();
+  const n=Math.round(DOT12.length*p);for(let i=0;i<n;i++){const d=DOT12[i];circ(cx+d[0]*rx+Math.sin(TT*1.6+d[2])*5,cy+d[1]*ry+Math.cos(TT*1.3+d[2])*5,3.4,'#8fdcf0');}
+  ctx.restore();path();ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=3;ctx.stroke();}
+const SALT12=[{d:0,c:'#7a9a55',n:'表土'},{d:14,c:'#a4876a',n:'沉積層'},{d:70,c:'#c4b9c4',n:'鹽層'}];
+/* 充氣－待機－放氣：回傳 0（46 bar）到 1（66 bar） */
+const fill12=u=>u<.42?ease(seg(u,.08,.42)):u<.56?1:1-ease(seg(u,.56,.92));
+/* 單段絕熱壓縮溫度（°C），p 為壓力比，進氣 20 °C */
+const T12=(p,t0)=>((t0===undefined?20:t0)+273)*Math.pow(p,.2857)-273;
+
+/* 天空：雲只放在標題卡右側，避免干擾標題 */
+function sky12(h){landSky(h,{sun:{x:760,y:90},clouds:false});[[640,120,.8],[880,70,.7],[1010,170,.55]].forEach(c=>lcloud(c[0]+Math.sin(TT*.05)*20,c[1],c[2]));}
+const EP={no:12,slug:'energy-storage',seriesName:'儲能系列',t:'壓縮空氣儲能與液態空氣儲能',en:'Compressed-air and liquid-air storage',
+lede:'空氣也能當作儲能介質。用電多餘時，把空氣壓進地下洞穴，或冷卻成液體存進低溫槽；需要電時，再讓它膨脹推動渦輪。這一集看壓縮產生的熱為什麼是效率關鍵、洞穴怎麼選，以及液態空氣如何擺脫地質限制。',
+facts:[['290','MW','德國 Huntorf 電廠的發電功率，1978 年起運轉，是最早的商業壓縮空氣儲能電廠'],['31 萬','m³','Huntorf 兩座鹽穴的合計容積（14.1 萬＋16.9 萬）'],['約 710','°C','空氣從 1 bar 一次壓到 70 bar 的理論溫度（無散熱，估算值）'],['−196','°C','空氣液化的約略溫度，常壓下就能以液體儲存'],['約 1/700','','空氣液化後的體積，與常溫常壓氣體相比（估算值）'],['72','%','中國玉門 300 MW 人工硬岩洞電廠的來回效率，為開發商公布值，尚待長期運轉驗證']],
+note:'說明：本集為教育用途示意動畫，設備、管線與洞穴比例經過簡化，深度未按比例。Huntorf 290 MW、1978 年起運轉、鹽穴深度約 650–800 m 引自 OSTI 收錄文獻，兩洞穴容積 14.1 萬與 16.9 萬 m³、壓縮用電約 60 MW、46 與 66 bar 的計算條件引自 arXiv 1709.08272；動畫中的壓力變化為典型範例。McIntosh 110 MW、26 小時引自維基百科。效率為文獻或廠商數值：補燃式 42–54%（天然氣也計入輸入能量）、絕熱式 60–72%（含廠商公布值）、液態空氣 50–60% 為 Highview Power 估計，另有獨立評估認為僅 20–50%；抽蓄 70–80% 與鋰電池 85–90% 為常見範圍。玉門電廠資料引自 pv magazine 2026 年 11 月報導。英國 Carrington 50 MW／300 MWh 電廠截至 2026 年 11 月的報導尚未確認全廠商轉。壓縮溫度、壓縮功與體積比以理想氣體與液態空氣密度約 870 kg/m³ 估算，屬典型範例。台灣部分，查詢所及未見大型壓縮空氣或液態空氣儲能案場，成功大學團隊曾以西北部砂岩層做結合碳封存的數值模擬。',
+base:()=>{sky12(GY+14);drawGround();},
+shots:[
+{t:'把空氣存進地下',en:'Storing air underground',dur:14,side:true,
+ base:()=>{sky12(414);box(VX0,440,VX1-VX0,VY1-440,'#c4b9c4');ctx.save();ctx.translate(0,-200);drawGround({layers:SALT12});ctx.restore();box(VX0,700,VX1-VX0,VY1-700,'#c4b9c4');},
+ d:'壓縮空氣儲能（CAES）用多餘的電推動壓縮機，把空氣壓進地下洞穴；需要電時，再把高壓空氣放出來推動渦輪發電。德國 Huntorf 電廠從 1978 年運轉至今，在地下約 650 到 800 公尺的鹽層裡挖出兩座洞穴，合計約 31 萬立方公尺。它以約 60 MW 的電力慢慢充氣，發電時可輸出 290 MW。洞穴容積固定，所以存了多少能量，看的是壓力：畫面中的壓力在 46 到 66 bar 之間升降。',
+ s:[[0,'離峰時，多餘的電推動壓縮機'],[.15,'空氣被壓進地下數百公尺的鹽穴'],[.42,'關上閥門，高壓空氣就是存起來的能量'],[.57,'需要用電時，放出空氣推動渦輪發電'],[.84,'洞穴壓力回到下限，等待下一次充氣']],
+ draw(u){
+  const p=fill12(u),ch=u>.08&&u<.42,dis=u>.56&&u<.92,g=402;
+  hall12(330,g,250,110);comp12(455,g-42,110,60,ch);hall12(800,g,270,110);turb12(925,g-42,110,60,dis);
+  pylon12(1190,g);ln([1070,g-80,1152,g-175],'rgba(40,48,54,.8)',2);ln([1230,g-175,VX1,g-190],'rgba(40,48,54,.8)',2);ln([330,g-80,VX0,g-150],'rgba(40,48,54,.8)',2);
+  pipe12([510,g-42,690,g-42,690,535]);pipe12([870,g-42,690,g-42]);
+  cavern12(690,630,165,105,lerp(.45,1,p));
+  if(ch){flow12([510,g-42,690,g-42,690,545],'#7dffc4',9,.35);flow12([VX0,g-150,330,g-80],'#f2c230',6,.3);}
+  if(dis){flow12([690,545,690,g-42,870,g-42],'#f2c230',9,.4);flow12([1070,g-80,1152,g-175],'#f2c230',4,.6);}
+  box(676,g-14,28,14,u>.42&&u<.56?'#e8572a':'#2d8f5a','rgba(0,0,0,.4)',1.5);
+  ln([1010,g+4,1010,625],'rgba(20,30,38,.65)',2);poly([1010,630,1003,615,1017,615],'rgba(20,30,38,.65)');
+ },
+ fx(u){
+  lab(455,360,'壓縮機',{dx:-150,dy:-90,st:'n',a:band(u,.04,.42)});
+  lab(925,360,'膨脹渦輪與發電機',{dx:60,dy:-100,st:'s',a:band(u,.56,.92)});
+  lab(545,640,'鹽穴',{dx:-120,dy:0,st:'l',a:band(u,.15,.95)});
+  lab(690,395,'閥門關閉',{dx:0,dy:-110,st:'w',a:band(u,.42,.56)});
+  lab(1010,560,'深度約 650–800 m',{dx:60,dy:0,st:'n',a:band(u,.2,.95)});},
+ hud(u){hudPanel(300,170,'洞穴狀態',seg(u,.03,.08),w=>{const p=fill12(u);
+  hrow(46,'洞穴壓力',trf('{n} bar',{n:Math.round(lerp(46,66,p))}),w,'#f2c230');hbar(16,58,w-32,lerp(46,66,p)/80,'#f2c230');
+  const ch=u>.08&&u<.42,dis=u>.56&&u<.92;hrow(96,ch?'壓縮用電':'發電輸出',trf('{n} MW',{n:ch?60:dis?290:0}),w,'#7dffc4');hbar(16,108,w-32,(ch?60:dis?290:0)/290,'#7dffc4');
+  htext(16,150,ch?'充氣中':dis?'放氣發電中':'待機',14,'rgba(227,236,238,.75)',600);});}},
+
+{t:'壓縮會生熱',en:'Compression makes heat',dur:14,
+ d:'打氣筒用久了會發燙，壓縮空氣也一樣。若把 20 °C 的空氣一次壓到 70 倍壓力而不散熱，理論溫度會超過 700 °C，壓縮每公斤空氣約需 700 kJ。實務上會分成好幾段，每壓一段就用冷卻器降溫，空氣體積縮小，下一段就更省力。以三段計算，壓縮功降到約 440 kJ。如果能一邊壓一邊把熱完全帶走，也就是等溫壓縮，只要約 360 kJ，這是理論下限。重點在於：被帶走的熱也是能量，丟掉了，效率就跟著損失。',
+ s:[[0,'一次壓到 70 bar，溫度會衝破 700 °C'],[.3,'分段壓縮、段間冷卻，溫度像鋸齒一樣被拉回'],[.55,'段數越多越接近等溫，壓縮功越小'],[.8,'帶走的熱也是能量，丟掉就變成損失']],
+ draw(u){
+  diagBG();
+  const c=chartBox(60,150,860,650,{title:'壓縮時的空氣溫度',x0:0,x1:3,y0:0,y1:800,xt:[],yt:[0,200,400,600,800],yl:'溫度（°C）',pl:84,pt:84,pb:84,gx:3,gy:4});
+  wt(c.px+c.pw,c.py+c.ph+60,'壓力（bar，對數刻度）',16,'rgba(227,236,238,.7)',500,'right');
+  const X=p=>c.X(Math.log(p)/Math.log(70)*2.8);
+  [1,4,17,70].forEach(p=>wt(X(p),c.py+c.ph+24,String(p),17,SUB12,600,'center',COND));
+  const line=(f,k,col,lw)=>{ctx.beginPath();for(let i=0;i<=200*k;i++){const e=i/200,p=Math.pow(70,e),x=X(p),y=c.Y(f(e,p));i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.strokeStyle=col;ctx.lineWidth=lw||4;ctx.lineJoin='round';ctx.stroke();};
+  const a=seg(u,.04,.26),b=seg(u,.3,.5),d=seg(u,.55,.68);
+  line((e,p)=>T12(p),a,'#ff9d7a');circ(X(Math.pow(70,a)),c.Y(T12(Math.pow(70,a))),8,'#ff9d7a','#13232e',2);
+  const saw=(e)=>{const s=Math.min(2.9999,e*3),f=s%1;return T12(Math.pow(70,f/3));};
+  if(b>0)line(saw,b,'#f2c230');if(d>0)line(()=>20,d,'#7dffc4');
+  alphaDo(seg(u,.2,.27),()=>wt(X(70)-24,c.Y(712)-8,'約 710 °C',24,'#ff9d7a',700,'right'));
+  alphaDo(seg(u,.42,.5),()=>wt(X(70)+10,c.Y(205),'每段升到約 165 °C 就冷卻',18,'#f2c230',700,'right'));
+  card(960,150,580,490,{bg:'rgba(7,27,39,.78)'});wt(990,196,'壓縮每公斤空氣所需的功',21,'#f2c230',700);
+  [['一次壓縮，不散熱',700,'#ff9d7a',.18],['三段壓縮，段間冷卻',440,'#f2c230',.44],['等溫壓縮（理論下限）',360,'#7dffc4',.62]].forEach((r,i)=>alphaDo(seg(u,r[3],r[3]+.06),()=>{const y=250+i*132,k=ease(seg(u,r[3],r[3]+.12));
+   wt(990,y,r[0],20,r[2],700);box(990,y+18,400*k*r[1]/700,34,r[2]);wt(1000+400*k*r[1]/700,y+44,trf('{n} kJ',{n:Math.round(r[1]*k/10)*10}),24,'#fff',700,'left',COND);}));
+  alphaDo(seg(u,.8,.87),()=>{card(960,660,580,140,{bg:'rgba(232,87,42,.16)',st:'#e8572a'});wt(990,715,'壓縮熱也是能量',24,'#fff',700);wt(990,760,'丟掉是損失，存起來就能提高效率',18,SUB12,600);});
+ }},
+
+{t:'熱怎麼處理，決定三種技術',en:'Three ways to handle the heat',dur:13,
+ d:'高壓空氣膨脹時會急速降溫，若不補熱，渦輪會結冰、出力也不足。依熱的來源可分三類。補燃式把壓縮熱散掉，發電時燒天然氣加熱，Huntorf 與美國 McIntosh 都屬此類，McIntosh 另加裝回熱器，用排氣預熱空氣，效率約 54%。絕熱式把壓縮熱存在儲熱槽，發電時再拿回來用，不需燃料。等溫式則在壓縮與膨脹時持續換熱，例如噴水霧或使用液體活塞，讓溫度幾乎不變，目前仍以研究與示範為主。',
+ s:[[0,'空氣膨脹會急速降溫，必須把熱補回來'],[.15,'補燃式：熱散掉，發電時燒天然氣加熱'],[.42,'絕熱式：把壓縮熱存起來，發電時再用'],[.68,'等溫式：邊壓邊散熱，溫度幾乎不變']],
+ draw(u){
+  diagBG();
+  const C=[['補燃式','#ff9d7a','效率約 42–54%','需要天然氣，會排碳','Huntorf、McIntosh'],['絕熱式','#7dffc4','效率約 60–72%','不需燃料','中國多座電廠已運轉'],['等溫式','#58b8d0','理論上可達約 80%','不需燃料','研究與示範階段']],T=[.1,.38,.65];
+  C.forEach((q,i)=>alphaDo(.18+.82*seg(u,T[i],T[i]+.07),()=>{
+   const x=60+i*500,on=u>T[i]&&(i===2||u<T[i+1]);card(x,160,480,640,{bg:'rgba(7,27,39,.78)',st:on?q[1]:undefined,lw:on?3:1.4});
+   wt(x+240,212,q[0],28,q[1],700,'center');
+   const y=350;comp12(x+85,y,90,80,on);turb12(x+395,y,90,80,on);
+   const mid=x+240;pipe12([x+130,y,x+350,y],'#8fa0aa',8);
+   wt(x+102,y+72,'壓縮',18,'#fff',700,'center');wt(x+378,y+72,'膨脹',18,'#fff',700,'center');
+   rrp(mid-46,y-28,92,56,26);ctx.fillStyle='#12303f';ctx.fill();ctx.strokeStyle='#c9d1d6';ctx.lineWidth=2;ctx.stroke();wt(mid,y+7,'儲氣',18,'#fff',700,'center');
+   if(on)flow12([x+130,y,mid-46,y],'#8fdcf0',3,.6);if(on)flow12([mid+46,y,x+350,y],'#8fdcf0',3,.6);
+   if(i===0){const k=on?(TT*.7)%1:.4;for(let j=0;j<3;j++){const f=(k+j/3)%1;alphaDo(1-f,()=>arrow(x+60+j*25,y-50-f*20,x+60+j*25,y-75-f*20,'#e8572a',3));}
+    wt(x+85,y-105,'熱散掉',18,'#ff9d7a',700,'center');
+    const fl=on?Math.sin(TT*9)*4:0;poly([x+322,y+36,x+334,y+4-fl,x+346,y+36],'#e8572a');poly([x+328,y+36,x+334,y+18-fl,x+340,y+36],'#f2c230');ln([x+334,y+36,x+334,y+100],'#ff9d7a',4);wt(x+334,y+122,'天然氣',18,'#ff9d7a',700,'center');}
+   if(i===1){tank12(mid-60,y+90,120,70,.75,'#e8572a');wt(mid,y+133,'儲熱槽',18,'#fff',700,'center');
+    ln([x+40,y+30,x+40,y+125,mid-60,y+125],'#e8572a',4);ln([mid+60,y+125,x+440,y+125,x+440,y+42],'#e8572a',4);
+    if(on){flow12([x+40,y+30,x+40,y+125,mid-60,y+125],'#ffcf8a',5,.4);flow12([mid+60,y+125,x+440,y+125,x+440,y+42],'#ffcf8a',5,.4);}}
+   if(i===2){for(let j=0;j<14;j++){const f=on?((TT*.8+j*.37)%1):.5;circ(x+48+(j%7)*12,y-88+f*42,2.6,'#8fdcf0');circ(x+358+(j%7)*12,y-88+f*42,2.6,'#8fdcf0');}
+    wt(x+85,y-100,'噴水霧',18,'#8fdcf0',700,'center');wt(x+395,y-100,'噴水霧',18,'#8fdcf0',700,'center');wt(mid,y+125,'溫度幾乎不變',18,'#8fdcf0',700,'center');}
+   ln([x+30,560,x+450,560],'rgba(255,255,255,.18)',1.5);
+   wt(x+240,615,q[2],24,'#fff',700,'center');wt(x+240,675,q[3],20,i?'#7dffc4':'#ff9d7a',700,'center');wt(x+240,735,q[4],18,SUB12,600,'center');
+  }));
+ }},
+
+{t:'把壓縮熱存起來再用',en:'Banking the heat of compression',dur:14,
+ d:'絕熱式電廠比補燃式多了一套儲熱迴路。充電時，空氣每經過一段壓縮，就在熱交換器把熱交給水、導熱油或熔鹽，存進熱槽，冷卻後的空氣再送進洞穴。發電時方向相反：冷空氣先吸回這些熱，變熱後膨脹作功更多，介質降溫後回到冷槽。洞穴存壓力、熱槽存熱，兩者缺一不可。中國玉門 300 MW 電廠以熔鹽與加壓熱水儲熱，可連續放電 6 小時，開發商公布來回效率 72%，實際表現仍待長期運轉資料驗證。',
+ s:[[0,'充電：壓縮後的熱空氣先經過熱交換器'],[.2,'熱存進熱槽，冷空氣存進洞穴'],[.5,'發電：高壓空氣先把熱拿回來'],[.75,'熱空氣膨脹作功更多，全程不燒燃料']],
+ draw(u){
+  diagBG();
+  const ch=u<.46,k=ch?ease(seg(u,.06,.42)):1-ease(seg(u,.52,.92)),act=(u>.05&&u<.44)||(u>.51&&u<.94);
+  tag(800,185,ch?'充電：存壓力，也存熱':'發電：壓力與熱一起放出',{size:24,align:'center',bg:ch?'#7dffc4':'#f2c230'});
+  /* 空氣管路 */
+  pipe12([120,340,1480,340],'#5c6f7a',10);
+  pipe12([800,340,800,640],'#5c6f7a',10);
+  alphaDo(ch?1:.35,()=>{comp12(270,340,150,130,ch&&act);wt(270,440,'壓縮機',20,'#fff',700,'center');});
+  alphaDo(ch?.35:1,()=>{turb12(1330,340,150,130,!ch&&act);wt(1330,440,'膨脹渦輪',20,'#fff',700,'center');});
+  const hx=x=>{box(x-45,280,90,120,'#c8b48a','rgba(0,0,0,.4)',2);ctx.strokeStyle='#8a3b1c';ctx.lineWidth=4;ctx.beginPath();for(let i=0;i<=24;i++){const yy=290+i*4.2,xx=x+Math.sin(i*1.05)*26;i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);}ctx.stroke();};
+  alphaDo(ch?1:.35,()=>{hx(560);wt(560,262,'熱交換器',18,'#fff',700,'center');});
+  alphaDo(ch?.35:1,()=>{hx(1040);wt(1040,262,'熱交換器',18,'#fff',700,'center');});
+  cavern12(800,700,150,85,lerp(.3,1,k));tag(800,700,'儲氣洞穴',{size:19,align:'center',bg:'rgba(7,27,39,.85)',fg:'#fff'});
+  if(act&&ch){flow12([120,340,195,340],'#8fdcf0',3,.6);flow12([345,340,515,340],'#ff8a60',5,.5,6);flow12([605,340,800,340,800,615],'#8fdcf0',9,.35,6);}
+  if(act&&!ch){flow12([800,615,800,340,995,340],'#8fdcf0',9,.35,6);flow12([1085,340,1255,340],'#ff8a60',5,.5,6);flow12([1405,340,1480,340],'#8fdcf0',3,.6);}
+  /* 儲熱 */
+  tank12(330,560,190,200,lerp(.12,.9,k),'#e8572a');tank12(1080,560,190,200,lerp(.9,.12,k),'#2f7fa8');
+  wt(425,668,'熱槽',24,'#fff',700,'center');wt(1175,668,'冷槽',24,'#fff',700,'center');
+  const hot=ch?[560,400,560,500,425,500,425,560]:[425,560,425,500,1040,500,1040,400],cold=ch?[1175,560,1175,530,585,530,585,400]:[1065,400,1065,530,1175,530,1175,560];
+  ln(hot,'#e8572a',5);ln(cold,'#58b8d0',5);
+  if(act){flow12(hot,'#ffcf8a',ch?5:9,.35);flow12(cold,'#d5f3fb',ch?9:5,.35);}
+  wt(425,795,trf('儲熱量 {n}%',{n:Math.round(k*100)}),20,'#ff9d7a',700,'center');
+  alphaDo(seg(u,.24,.3),()=>{wt(60,600,'儲熱介質',20,'#f2c230',700);['加壓熱水','導熱油','熔鹽'].forEach((s,i)=>wt(60,640+i*36,s,19,'#fff',600));});
+  alphaDo(seg(u,.75,.82),()=>{wt(1310,600,'全程不燒燃料',20,'#7dffc4',700);wt(1310,642,'玉門電廠公布值',18,'#fff',600);wt(1310,696,'72%',44,'#f2c230',700,'left',COND);wt(1310,732,'待長期運轉驗證',17,SUB12,600);});
+ }},
+
+{t:'空氣要存在哪裡',en:'Where to keep the air',dur:13,
+ d:'壓縮空氣需要又大又密封的空間。最成熟的是鹽穴：注水把厚鹽層溶出空腔，鹽岩緻密又會緩慢變形，能自行密合裂縫，成本也低，但只有具備厚鹽層的地方才做得到。沒有鹽層時，可在堅硬岩盤中開挖人工洞室並加上密封襯砌，玉門電廠就在地下約 110 公尺挖了約 20 萬立方公尺；地面鋼製容器則位置自由，但成本高、適合較小規模。查詢所及，台灣尚無這類大型案場，成大團隊曾以西北部砂岩層做數值模擬。',
+ s:[[0,'鹽穴：注水溶出空腔，密封好、成本低'],[.32,'硬岩人工洞：開挖後加襯砌，選址較自由'],[.6,'地面鋼製容器：不靠地質，但成本較高'],[.8,'台灣尚無大型案場，學界曾模擬砂岩儲層']],
+ draw(u){
+  diagBG();
+  const N=[['鹽穴','深度約 650–800 m（Huntorf）','靠鹽岩本身密封','需要厚鹽層'],['硬岩人工洞','深度約 110 m（玉門）','靠襯砌密封','開挖成本較高'],['地面鋼製容器','不需地下空間','靠鋼殼密封','適合較小規模']],T=[.02,.3,.58];
+  N.forEach((q,i)=>alphaDo(.15+.85*seg(u,T[i],T[i]+.07),()=>{
+   const x=60+i*500,g=seg(u,T[i]+.03,T[i]+.24);card(x,150,480,540,{bg:'rgba(7,27,39,.78)'});
+   ctx.save();rrp(x+10,210,460,300,6);ctx.clip();box(x+10,210,460,80,'#8dbcd6');
+   box(x+10,280,460,240,i===0?'#a4876a':i===1?'#6d6862':'#a4876a');box(x+10,276,460,10,'#7a9a55');
+   if(i===0){box(x+10,350,460,170,'#d3c9d4');const r=ease(g);box(x+235,276,10,90+20*(1-r),'#5c6f7a');if(r>.02)cavern12(x+240,432,20+75*r,12+50*r,1);if(r<1)flow12([x+240,280,x+240,400],'#58b8d0',5,.8,4);}
+   if(i===1){box(x+232,276,16,130,'#3b4a55');const w=400*ease(g);rrp(x+240-w/2,400,w,64,30);ctx.fillStyle='#12303f';ctx.fill();ctx.strokeStyle='#e1b36a';ctx.lineWidth=7;ctx.stroke();ctx.save();rrp(x+240-w/2+4,404,Math.max(1,w-8),56,26);ctx.clip();DOT12.slice(0,60).forEach(d=>circ(x+240+d[0]*195,432+d[1]*26+Math.sin(TT*1.5+d[2])*3,3,'#8fdcf0'));ctx.restore();
+    for(let j=0;j<12;j++)ln([x+20+j*40,310+(j%3)*20,x+45+j*40,322+(j%3)*20],'rgba(0,0,0,.25)',2);}
+   if(i===2)for(let j=0;j<3;j++)alphaDo(seg(g,j*.25,j*.25+.3),()=>{const xx=x+50+j*135;box(xx+15,262,10,18,'#5c6770');box(xx+85,262,10,18,'#5c6770');rrp(xx,220,112,46,22);ctx.fillStyle='#dfe5e8';ctx.fill();ctx.strokeStyle='#5c6770';ctx.lineWidth=2;ctx.stroke();});
+   ctx.restore();
+   wt(x+24,192,q[0],25,'#f2c230',700);wt(x+24,560,q[1],20,'#fff',700);wt(x+24,606,q[2],19,'#7dffc4',600);wt(x+24,652,q[3],19,'#ff9d7a',600);}));
+  alphaDo(seg(u,.8,.87),()=>{card(60,710,1480,90,{bg:'rgba(242,194,48,.12)',st:'#f2c230'});wt(90,765,'台灣',24,'#f2c230',700);wt(180,764,'尚無大型案場；成大團隊曾模擬西北部砂岩層結合碳封存的做法',20,'#fff',600);});
+ }},
+
+{t:'把空氣變成液體',en:'Turning air into liquid',dur:14,side:true,
+ d:'液態空氣儲能（LAES）不需要洞穴。充電時，空氣先壓縮、去除水分與二氧化碳，再冷卻到約 −196 °C 變成液體，存進常壓的隔熱槽，和工業用液態氮、液態氧的儲槽相似。發電時用泵把液體加壓，再加熱氣化，體積急遽膨脹推動渦輪。氣化時放出的冷可以存起來，下次液化時再用，這是提高效率的關鍵。英國 Carrington 正在興建 50 MW、300 MWh 的電廠，可放電 6 小時；到 2026 年 11 月，報導尚未確認全廠商轉。',
+ s:[[0,'充電：吸入空氣，壓縮並去除水分與二氧化碳'],[.2,'冷卻到約 −196 °C，空氣變成液體存進隔熱槽'],[.52,'發電：液體加壓、加熱氣化，體積急遽膨脹'],[.76,'氣化時的冷存進儲冷槽，下次液化再用']],
+ draw(u){
+  const g=GY+4,ch=u<.48,act=(u>.05&&u<.46)||(u>.53&&u<.95),k=ch?ease(seg(u,.1,.45)):1-ease(seg(u,.55,.93));
+  const yc=g-50;
+  pylon12(1500,g);
+  hall12(90,g,210,130);comp12(195,yc,100,64,ch&&act);
+  box(400,g-250,90,250,'#dfe5e8','rgba(0,0,0,.3)',2);for(let i=0;i<5;i++)ln([400,g-210+i*42,490,g-210+i*42],'rgba(0,0,0,.18)',2);
+  pipe12([245,yc,400,yc]);pipe12([490,yc,610,yc]);pipe12([800,yc,940,yc]);pipe12([1020,yc,1140,yc]);
+  /* 隔熱槽剖面 */
+  box(600,g-270,210,270,'#c9d1d6','rgba(0,0,0,.4)',2);ctx.beginPath();ctx.ellipse(705,g-270,105,34,0,Math.PI,TAU);ctx.fillStyle='#aeb8be';ctx.fill();
+  box(622,g-250,166,232,'#16222b');const f=lerp(.12,.92,k);box(622,g-18-232*f,166,232*f,'#58b8d0');ln([622,g-18-232*f+Math.sin(TT*2)*1.5,788,g-18-232*f-Math.sin(TT*2)*1.5],'#d5f3fb',3);
+  /* 氣化器 */
+  box(940,g-130,80,130,'#c8b48a','rgba(0,0,0,.35)',2);for(let i=0;i<5;i++)ln([952,g-112+i*22,1008,g-112+i*22],'#8a3b1c',4);
+  hall12(1140,g,220,130);turb12(1250,yc,110,64,!ch&&act);ln([1360,g-90,1462,g-175],'rgba(40,48,54,.8)',2);
+  /* 儲冷槽（地下畫成剖面） */
+  box(560,g+50,290,90,'#24414f','rgba(255,255,255,.6)',3);ctx.save();ctx.beginPath();ctx.rect(560,g+50,290,90);ctx.clip();const cq=ch?1-ease(seg(u,.1,.45)):ease(seg(u,.55,.93));DOT12.forEach((d,i)=>circ(705+d[0]*145,g+95+d[1]*45,8,i/150<cq?'#8fdcf0':'#8a8f92'));ctx.restore();tag(705,g+95,'儲冷槽',{size:19,align:'center',bg:'rgba(7,27,39,.88)',fg:'#fff'});
+  const cIn=[980,g,980,g+95,850,g+95],cOut=[560,g+95,445,g+95,445,g];
+  alphaDo(ch?.45:1,()=>pipe12(cIn,'#58b8d0',7));alphaDo(ch?1:.45,()=>pipe12(cOut,'#58b8d0',7));
+  if(act&&ch){flow12([90,yc,145,yc],'#fff',3,.8,4);flow12([245,yc,400,yc],'#ff8a60',5,.5);flow12([490,yc,610,yc],'#d5f3fb',4,.5);flow12(cOut,'#d5f3fb',6,.35);}
+  if(act&&!ch){flow12([800,yc,940,yc],'#d5f3fb',4,.5);flow12([1020,yc,1140,yc],'#f2c230',6,.9,7);flow12([1360,g-90,1462,g-175],'#f2c230',4,.6);flow12(cIn,'#d5f3fb',6,.35);}
+ },
+ fx(u){const g=GY+4;
+  lab(195,g-130,'壓縮與淨化',{dx:0,dy:-60,st:'n',a:band(u,.03,.46)});
+  lab(445,g-250,'冷箱（液化）',{dx:0,dy:-50,st:'n',a:band(u,.12,.48)});
+  lab(705,g-303,'隔熱槽 約 −196 °C',{dx:0,dy:-45,st:'s',a:band(u,.2,.98)});
+  lab(980,g-130,'氣化器',{dx:0,dy:-70,st:'n',a:band(u,.52,.98)});
+  lab(1250,g-142,'渦輪發電機',{dx:0,dy:-60,st:'n',a:band(u,.55,.98)});},
+ hud(u){hudPanel(300,130,'液態空氣電廠',seg(u,.03,.08),w=>{const ch=u<.48,k=ch?ease(seg(u,.1,.45)):1-ease(seg(u,.55,.93)),n=Math.round(k*300/10)*10;
+  hrow(46,'儲存能量',trf('{n} MWh',{n}),w,'#f2c230');hbar(16,58,w-32,k,'#f2c230');
+  htext(16,104,u<.46?'充電中：液化空氣':u<.53?'待機':u<.95?'發電中：氣化膨脹':'待機',14,'rgba(227,236,238,.75)',600);});}},
+
+{t:'體積與效率怎麼比',en:'Comparing volume and efficiency',dur:13,
+ d:'同樣一公噸空氣，常溫常壓下約占 830 立方公尺；壓到 70 bar 約剩 12 立方公尺；變成液體只要約 1.2 立方公尺，所以液態空氣不必依賴地質。代價是液化很耗能，來回效率通常低於絕熱式壓縮空氣，若有外部廢熱或廢冷可用則能改善。這兩種技術的效率都不如鋰電池，適合的位置是 6 小時以上的長時儲能：加大洞穴或儲槽就能延長時間，壽命長，並由旋轉機組提供慣量。日常調頻與短時移轉，仍以電池較合適。',
+ s:[[0,'一公噸空氣：常壓時約 830 立方公尺'],[.18,'壓到 70 bar 剩約 12，液化後只剩約 1.2'],[.42,'比較來回效率：電池最高，液態空氣較低'],[.76,'優勢在長時間、長壽命與旋轉慣量']],
+ draw(u){
+  diagBG();
+  card(60,150,620,650,{bg:'rgba(7,27,39,.78)'});wt(90,196,'一公噸空氣的體積',21,'#f2c230',700);
+  /* 邊長依立方根縮放：9.4 m、2.3 m、1.06 m */
+  const V=[['常溫常壓','830',9.4,'#58b8d0',.03],['70 bar 壓縮','12',2.29,'#f2c230',.18],['液態','1.2',1.06,'#7dffc4',.28]],S=27,by=640,Xs=[90,400,560];
+  const cube=(x,y,a,col)=>{const o=a*.28;poly([x,y-a,x+o,y-a-o,x+a+o,y-a-o,x+a,y-a],col);alphaDo(.6,()=>poly([x+a,y,x+a,y-a,x+a+o,y-a-o,x+a+o,y-o],col));alphaDo(.8,()=>box(x,y-a,a,a,col));ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1.5;ctx.strokeRect(x,y-a,a,a);};
+  V.forEach((v,i)=>alphaDo(seg(u,v[4],v[4]+.07),()=>{const cx=[232,466,592][i];cube(i?cx-v[2]*S/2:90,by,v[2]*S,v[3]);
+   wt(cx,by+42,v[0],18,v[3],700,'center');wt(cx,by+88,trf('{n} m³',{n:v[1]}),30,'#fff',700,'center',COND);}));
+  wt(90,778,'立方體邊長依實際比例繪製',16,'rgba(227,236,238,.65)',500);
+  card(720,150,820,430,{bg:'rgba(7,27,39,.78)'});wt(750,196,'來回效率（常見或公布範圍）',21,'#f2c230',700);
+  const x0=990,w=500,E=[['鋰電池',85,90,'#58b8d0'],['抽蓄水力',70,80,'#58b8d0'],['絕熱式壓縮空氣',60,72,'#7dffc4'],['液態空氣（廠商估計）',50,60,'#f2c230'],['補燃式壓縮空氣',42,54,'#ff9d7a']];
+  [0,25,50,75,100].forEach(v=>{ln([x0+w*v/100,222,x0+w*v/100,535],'rgba(255,255,255,.12)',1);wt(x0+w*v/100,560,trf('{n}%',{n:v}),16,SUB12,600,'center',COND);});
+  E.forEach((e,i)=>alphaDo(seg(u,.4+i*.05,.46+i*.05),()=>{const y=236+i*61,k=ease(seg(u,.4+i*.05,.52+i*.05));wt(750,y+27,e[0],19,'#fff',600);alphaDo(.35,()=>box(x0,y+4,w*e[1]/100*k,32,e[3]));box(x0+w*e[1]/100*k,y+4,w*(e[2]-e[1])/100*k,32,e[3]);
+   wt(x0+w*e[2]/100*k-0+(e[2]>84?-w*(e[2]-e[1])/100-10:10),y+28,e[1]+'–'+e[2],20,'#fff',700,e[2]>84?'right':'left',COND);}));
+  [['長時間','6 小時以上'],['長壽命','機械設備'],['旋轉慣量','同步發電機']].forEach((q,i)=>alphaDo(seg(u,.74+i*.05,.8+i*.05),()=>{const x=720+i*277;card(x,600,266,200,{bg:'rgba(125,255,196,.1)',st:'#7dffc4'});wt(x+133,690,q[0],26,'#7dffc4',700,'center');wt(x+133,740,q[1],19,'#fff',600,'center');}));
+ }}
+]};
+
+/* 儲能系列 第 12 集：壓縮空氣儲能與液態空氣儲能 — 英日翻譯 */
+Object.assign(DICT,{
+"儲能系列":["Energy Storage Series","エネルギー貯蔵シリーズ"],
+"壓縮空氣儲能與液態空氣儲能":["Compressed-air and liquid-air storage","圧縮空気貯蔵と液化空気貯蔵"],
+"空氣也能當作儲能介質。用電多餘時，把空氣壓進地下洞穴，或冷卻成液體存進低溫槽；需要電時，再讓它膨脹推動渦輪。這一集看壓縮產生的熱為什麼是效率關鍵、洞穴怎麼選，以及液態空氣如何擺脫地質限制。":["Air itself can store energy. When power is plentiful, air is squeezed into an underground cavern or chilled into a liquid and kept in a cold tank; when power is needed, it expands and drives a turbine. This episode looks at why the heat of compression decides efficiency, how caverns are chosen, and how liquid air breaks free of geology.","空気もエネルギーを蓄える媒体になります。電気が余るときに空気を地下空洞へ押し込むか、冷やして液体にし低温タンクに蓄え、必要なときに膨張させてタービンを回します。この回では、圧縮で生じる熱が効率の鍵となる理由、空洞の選び方、そして液化空気が地質の制約を受けない仕組みを見ます。"],
+"290":["290","290"],"MW":["MW","MW"],"31 萬":["310,000","31 万"],"m³":["m³","m³"],"約 710":["About 710","約 710"],"°C":["°C","°C"],"−196":["−196","−196"],"約 1/700":["About 1/700","約 1/700"],"72":["72","72"],"%":["%","%"],
+"德國 Huntorf 電廠的發電功率，1978 年起運轉，是最早的商業壓縮空氣儲能電廠":["Output of the Huntorf plant in Germany, running since 1978 as the first commercial compressed-air storage plant","ドイツ Huntorf 発電所の出力。1978 年から運転する最初の商用圧縮空気貯蔵発電所"],
+"Huntorf 兩座鹽穴的合計容積（14.1 萬＋16.9 萬）":["Combined volume of Huntorf's two salt caverns (141,000 + 169,000)","Huntorf の岩塩空洞 2 基の合計容積（14.1 万＋16.9 万）"],
+"空氣從 1 bar 一次壓到 70 bar 的理論溫度（無散熱，估算值）":["Theoretical temperature of air compressed from 1 to 70 bar in one step with no heat loss (estimate)","空気を 1 bar から 70 bar まで一気に圧縮したときの理論温度（放熱なし、推定値）"],
+"空氣液化的約略溫度，常壓下就能以液體儲存":["Approximate temperature at which air is liquid and can be stored at ambient pressure","空気が液化するおおよその温度。常圧のまま液体で貯蔵できる"],
+"空氣液化後的體積，與常溫常壓氣體相比（估算值）":["Volume of liquid air compared with air at ambient conditions (estimate)","液化した空気の体積。常温常圧の気体との比較（推定値）"],
+"中國玉門 300 MW 人工硬岩洞電廠的來回效率，為開發商公布值，尚待長期運轉驗證":["Round-trip efficiency of the 300 MW hard-rock cavern plant in Yumen, China; developer's figure, not yet proven in long-term operation","中国・玉門の 300 MW 人工硬岩空洞発電所の往復効率。開発事業者の公表値で、長期運転での検証はこれから"],
+[EP.note]:["Note: educational animation; equipment, piping and caverns are simplified and depths are not to scale. Huntorf's 290 MW, operation since 1978 and salt-cavern depth of about 650–800 m are from literature indexed by OSTI; its two cavern volumes (141,000 and 169,000 m³), compression power of about 60 MW and the 46 and 66 bar calculation conditions are from arXiv 1709.08272. The pressure cycle shown is a typical example. McIntosh (110 MW, 26 hours) is from Wikipedia. Efficiencies are literature or vendor values: fuel-fired 42–54% (natural gas counted as input), adiabatic 60–72% (includes developer figures), liquid air 50–60% as estimated by Highview Power, while an independent review suggests only 20–50%; pumped hydro 70–80% and lithium-ion 85–90% are common ranges. Yumen data are from a November 2026 pv magazine report. As of November 2026, reports had not confirmed full commercial operation of the 50 MW / 300 MWh Carrington plant in the UK. Compression temperature, work and volume ratios are typical examples estimated with ideal-gas relations and a liquid-air density of about 870 kg/m³. No large compressed-air or liquid-air storage project was found in Taiwan; a National Cheng Kung University team has run numerical simulations combining the concept with carbon storage in northwestern sandstone.","注記：教育用の模式アニメーションで、設備・配管・空洞は簡略化し、深度は縮尺どおりではありません。Huntorf の 290 MW、1978 年からの運転、岩塩空洞の深度約 650〜800 m は OSTI 収録文献、空洞 2 基の容積 14.1 万・16.9 万 m³、圧縮電力約 60 MW、46・66 bar の計算条件は arXiv 1709.08272 によります。動画の圧力変化は典型例です。McIntosh の 110 MW・26 時間は Wikipedia によります。効率は文献値またはメーカー値で、燃焼式 42〜54%（天然ガスも入力に算入）、断熱式 60〜72%（事業者公表値を含む）、液化空気 50〜60% は Highview Power の推定で、独立評価では 20〜50% とするものもあります。揚水 70〜80%、リチウムイオン 85〜90% は一般的な範囲です。玉門のデータは pv magazine 2026 年 11 月の報道によります。英国 Carrington の 50 MW／300 MWh は、2026 年 11 月時点の報道で全体の商用運転は確認されていません。圧縮温度、圧縮仕事、体積比は理想気体と液化空気密度約 870 kg/m³ で見積もった典型例です。台湾では大型の圧縮空気・液化空気貯蔵の事例は確認できず、成功大学のチームが北西部の砂岩層で炭素貯留と組み合わせた数値シミュレーションを行っています。"],
+
+"把空氣存進地下":["Storing air underground","空気を地下に蓄える"],
+[EP.shots[0].d]:["Compressed-air energy storage (CAES) uses surplus power to drive compressors that push air into an underground cavern. When power is needed, the high-pressure air is released to drive a turbine. The Huntorf plant in Germany has run since 1978, with two caverns totalling about 310,000 m³ in salt some 650 to 800 m down. It fills slowly using about 60 MW and can deliver 290 MW when generating. Because the cavern volume is fixed, pressure tells you how much energy is stored: here it moves between 46 and 66 bar.","圧縮空気エネルギー貯蔵（CAES）は、余った電気で圧縮機を動かし、空気を地下空洞に押し込みます。電気が必要になると高圧の空気を放出し、タービンを回して発電します。ドイツの Huntorf 発電所は 1978 年から運転を続け、地下約 650〜800 m の岩塩層に合計約 31 万 m³ の空洞を 2 基持ちます。約 60 MW の電力でゆっくり充填し、発電時は 290 MW を出力できます。空洞の容積は一定なので、蓄えた量は圧力でわかります。画面では 46〜66 bar の間で上下します。"],
+"離峰時，多餘的電推動壓縮機":["Off-peak: surplus power drives the compressor","オフピーク時、余った電気で圧縮機を動かす"],
+"空氣被壓進地下數百公尺的鹽穴":["Air is pushed into a salt cavern hundreds of metres down","空気を地下数百メートルの岩塩空洞へ押し込む"],
+"關上閥門，高壓空氣就是存起來的能量":["Valve shut: the high-pressure air is the stored energy","弁を閉じれば、高圧の空気が蓄えたエネルギーになる"],
+"需要用電時，放出空氣推動渦輪發電":["When power is needed, air drives the turbine","電気が必要になると、空気を放出してタービンを回す"],
+"洞穴壓力回到下限，等待下一次充氣":["Pressure returns to its lower limit, ready to refill","空洞の圧力が下限に戻り、次の充填を待つ"],
+"壓縮機":["Compressor","圧縮機"],"膨脹渦輪與發電機":["Expander and generator","膨張タービンと発電機"],"鹽穴":["Salt cavern","岩塩空洞"],"閥門關閉":["Valve closed","弁を閉止"],"深度約 650–800 m":["About 650–800 m deep","深度 約 650〜800 m"],
+"洞穴狀態":["Cavern status","空洞の状態"],"洞穴壓力":["Pressure","空洞圧力"],"{n} bar":["{n} bar","{n} bar"],"壓縮用電":["Power used","圧縮電力"],"發電輸出":["Power output","発電出力"],"{n} MW":["{n} MW","{n} MW"],"充氣中":["Charging","充填中"],"放氣發電中":["Generating","放出・発電中"],"待機":["Standby","待機中"],
+
+"壓縮會生熱":["Compression makes heat","圧縮すると熱が出る"],
+[EP.shots[1].d]:["A bicycle pump gets hot with use, and compressed air does the same. Squeeze 20 °C air to 70 times its pressure in one go with no heat loss and it would in theory exceed 700 °C, taking about 700 kJ per kilogram. Real plants compress in stages and cool the air after each one; cooler air takes less space, so the next stage needs less work. With three stages the work falls to about 440 kJ. Removing all the heat as you compress, known as isothermal compression, needs only about 360 kJ, the theoretical minimum. But the heat removed is energy too: throw it away and efficiency suffers.","自転車の空気入れが熱くなるように、空気は圧縮すると温度が上がります。20 °C の空気を放熱なしで一気に 70 倍の圧力まで圧縮すると、理論上は 700 °C を超え、1 kg あたり約 700 kJ が必要です。実際には数段に分け、段ごとに冷却器で冷やします。冷えた空気は体積が減り、次の段の仕事が小さくなります。3 段なら約 440 kJ に下がります。圧縮しながら熱をすべて取り除く等温圧縮なら約 360 kJ で、これが理論上の下限です。ただし取り除いた熱もエネルギーであり、捨てればその分だけ効率が下がります。"],
+"一次壓到 70 bar，溫度會衝破 700 °C":["In one step to 70 bar, air passes 700 °C","70 bar まで一気に圧縮すると 700 °C を超える"],
+"分段壓縮、段間冷卻，溫度像鋸齒一樣被拉回":["Cooling between stages pulls the temperature back","多段圧縮と中間冷却で、温度はのこぎり状に下がる"],
+"段數越多越接近等溫，壓縮功越小":["More stages come closer to isothermal and need less work","段数が多いほど等温に近づき、仕事は小さくなる"],
+"帶走的熱也是能量，丟掉就變成損失":["The heat removed is energy too; discarded, it is lost","取り除いた熱もエネルギー。捨てれば損失になる"],
+"壓縮時的空氣溫度":["Air temperature during compression","圧縮時の空気温度"],"壓力（bar，對數刻度）":["Pressure (bar, log scale)","圧力（bar、対数目盛）"],"溫度（°C）":["Temperature (°C)","温度（°C）"],"約 710 °C":["About 710 °C","約 710 °C"],
+"每段升到約 165 °C 就冷卻":["Cooled after each stage at about 165 °C","各段で約 165 °C になったら冷却"],
+"壓縮每公斤空氣所需的功":["Work to compress 1 kg of air","空気 1 kg の圧縮に必要な仕事"],"一次壓縮，不散熱":["One step, no cooling","1 段圧縮、放熱なし"],"三段壓縮，段間冷卻":["Three stages with intercooling","3 段圧縮、中間冷却あり"],"等溫壓縮（理論下限）":["Isothermal (theoretical minimum)","等温圧縮（理論下限）"],"{n} kJ":["{n} kJ","{n} kJ"],
+"壓縮熱也是能量":["Heat of compression is energy","圧縮熱もエネルギー"],"丟掉是損失，存起來就能提高效率":["Discarded, it is a loss; stored, it lifts efficiency","捨てれば損失、蓄えれば効率が上がる"],
+
+"熱怎麼處理，決定三種技術":["Three ways to handle the heat","熱の扱いで分かれる 3 つの方式"],
+[EP.shots[2].d]:["High-pressure air chills sharply as it expands. Without added heat the turbine would ice up and produce less power. Plants fall into three types by where that heat comes from. Fuel-fired (diabatic) plants reject the heat of compression and burn natural gas when generating; Huntorf and McIntosh in the US work this way, and McIntosh adds a recuperator that preheats the air with exhaust, reaching about 54%. Adiabatic plants store the heat of compression and reuse it, with no fuel. Isothermal designs exchange heat continuously, using water spray or liquid pistons to hold temperature nearly constant, and are still mostly in research and demonstration.","高圧の空気は膨張すると急激に冷えます。熱を補わないとタービンが凍結し、出力も下がります。熱の供給源で 3 方式に分かれます。燃焼式は圧縮熱を捨て、発電時に天然ガスを燃やして加熱します。Huntorf と米国の McIntosh がこれにあたり、McIntosh は排気で空気を予熱する再生器を加えて効率約 54% です。断熱式は圧縮熱を蓄熱槽にため、発電時に再利用するので燃料が要りません。等温式は水噴霧や液体ピストンで圧縮・膨張中も熱交換を続け、温度をほぼ一定に保ちます。現在も研究・実証が中心です。"],
+"空氣膨脹會急速降溫，必須把熱補回來":["Expanding air chills fast, so heat must be added","空気は膨張すると急冷するため、熱を補う必要がある"],
+"補燃式：熱散掉，發電時燒天然氣加熱":["Fuel-fired: heat is rejected, then gas reheats the air","燃焼式：熱を捨て、発電時に天然ガスで加熱"],
+"絕熱式：把壓縮熱存起來，發電時再用":["Adiabatic: heat is stored, then reused","断熱式：圧縮熱を蓄え、発電時に再利用"],
+"等溫式：邊壓邊散熱，溫度幾乎不變":["Isothermal: temperature barely changes","等温式：圧縮しながら放熱し、温度はほぼ一定"],
+"補燃式":["Fuel-fired (diabatic)","燃焼式"],"絕熱式":["Adiabatic","断熱式"],"等溫式":["Isothermal","等温式"],
+"效率約 42–54%":["Efficiency about 42–54%","効率 約 42〜54%"],"效率約 60–72%":["Efficiency about 60–72%","効率 約 60〜72%"],"理論上可達約 80%":["Potentially about 80%","理論上は約 80% まで可能"],
+"需要天然氣，會排碳":["Needs gas, emits carbon","天然ガスが必要で CO2 を排出"],"不需燃料":["No fuel needed","燃料は不要"],"Huntorf、McIntosh":["Huntorf, McIntosh","Huntorf、McIntosh の 2 か所"],"中國多座電廠已運轉":["Several plants running in China","中国で複数の発電所が運転中"],"研究與示範階段":["Research and demonstration","研究・実証段階"],
+"壓縮":["Compress","圧縮"],"膨脹":["Expand","膨張"],"儲氣":["Store","貯気"],"熱散掉":["Heat rejected","熱を捨てる"],"天然氣":["Natural gas","天然ガス"],"儲熱槽":["Heat store","蓄熱槽"],"噴水霧":["Water spray","水噴霧"],"溫度幾乎不變":["Near-constant temp.","温度はほぼ一定"],
+
+"把壓縮熱存起來再用":["Banking the heat of compression","圧縮熱を蓄えて再利用する"],
+[EP.shots[3].d]:["An adiabatic plant adds a heat-storage loop. While charging, air passes a heat exchanger after each compression stage and gives its heat to water, thermal oil or molten salt, which goes to the hot tank; the cooled air goes to the cavern. Generating reverses the flow: cold air picks the heat back up, does more work as it expands, and the cooled fluid returns to the cold tank. The cavern holds pressure, the tank holds heat, and both are needed. The 300 MW plant in Yumen, China uses molten salt and pressurized hot water and can discharge for 6 hours. Its developer reports 72% round-trip efficiency, still to be verified by long-term operation.","断熱式の発電所には蓄熱回路が加わります。充電時は、空気が圧縮段を出るたびに熱交換器で水・熱媒油・溶融塩に熱を渡し、熱は高温槽へ、冷えた空気は空洞へ送られます。発電時は逆に、冷たい空気がこの熱を受け取り、膨張でより多くの仕事をし、冷えた媒体は低温槽に戻ります。空洞は圧力を、高温槽は熱を蓄え、どちらも欠かせません。中国・玉門の 300 MW 発電所は溶融塩と加圧熱水で蓄熱し、6 時間連続で放電できます。事業者公表の往復効率は 72% で、長期運転データによる検証はこれからです。"],
+"充電：壓縮後的熱空氣先經過熱交換器":["Charging: hot air passes a heat exchanger first","充電：圧縮後の熱い空気をまず熱交換器に通す"],
+"熱存進熱槽，冷空氣存進洞穴":["Heat goes to the hot tank, cooled air to the cavern","熱は高温槽へ、冷えた空気は空洞へ"],
+"發電：高壓空氣先把熱拿回來":["Generating: the high-pressure air takes the heat back","発電：高圧の空気がまず熱を受け取る"],
+"熱空氣膨脹作功更多，全程不燒燃料":["Hot air does more work, with no fuel burned","熱い空気は膨張でより多く仕事をし、燃料は使わない"],
+"充電：存壓力，也存熱":["Charging: store pressure and heat","充電：圧力と熱を蓄える"],"發電：壓力與熱一起放出":["Generating: release both together","発電：圧力と熱を同時に放出"],
+"膨脹渦輪":["Expander","膨張タービン"],"熱交換器":["Heat exchanger","熱交換器"],"儲氣洞穴":["Air cavern","貯気空洞"],"熱槽":["Hot tank","高温槽"],"冷槽":["Cold tank","低温槽"],"儲熱量 {n}%":["Heat stored {n}%","蓄熱量 {n}%"],"儲熱介質":["Storage media","蓄熱媒体"],"加壓熱水":["Hot water","加圧熱水"],"導熱油":["Thermal oil","熱媒油"],"熔鹽":["Molten salt","溶融塩"],
+"全程不燒燃料":["No fuel burned","燃料は使わない"],"玉門電廠公布值":["Yumen, as reported","玉門発電所の公表値"],"72%":["72%","72%"],"待長期運轉驗證":["Not yet proven long term","長期運転での検証待ち"],
+
+"空氣要存在哪裡":["Where to keep the air","空気をどこに蓄えるか"],
+[EP.shots[4].d]:["Compressed air needs a large, airtight space. Salt caverns are the most mature: water dissolves a cavity in thick salt, which is dense and creeps slowly, closing its own cracks. They are cheap, but only possible where thick salt exists. Without salt, a cavern can be excavated in hard rock and lined to seal it; at Yumen about 200,000 m³ was dug some 110 m down. Steel vessels above ground can go anywhere but cost more and suit smaller plants. No large project of this kind was found in Taiwan, though a National Cheng Kung University team has simulated storage in northwestern sandstone.","圧縮空気には、大きく気密な空間が必要です。最も成熟しているのは岩塩空洞です。厚い岩塩層を水で溶かして空洞をつくり、緻密でゆっくり変形する岩塩が亀裂を自ら塞ぎます。低コストですが、厚い岩塩層のある場所に限られます。岩塩層がなければ、硬い岩盤に人工空洞を掘り、ライニングで密閉します。玉門では地下約 110 m に約 20 万 m³ を掘削しました。地上の鋼製容器は場所を選びませんが、高コストで小規模向きです。台湾では大型の事例は確認できず、成功大学のチームが北西部の砂岩層で数値シミュレーションを行っています。"],
+"鹽穴：注水溶出空腔，密封好、成本低":["Salt cavern: dissolved out, tight and low cost","岩塩空洞：水で溶かしてつくる。気密性が高く低コスト"],
+"硬岩人工洞：開挖後加襯砌，選址較自由":["Hard rock: excavated and lined, with freer siting","硬岩の人工空洞：掘削してライニングを施す"],
+"地面鋼製容器：不靠地質，但成本較高":["Steel vessels: no geology needed, but costlier","鋼製容器：地質に頼らないが高コスト"],
+"台灣尚無大型案場，學界曾模擬砂岩儲層":["Taiwan: no large plant yet, only simulations","台湾に大型事例はまだなく、研究段階"],
+"硬岩人工洞":["Lined hard-rock cavern","硬岩の人工空洞"],"地面鋼製容器":["Steel vessels","地上の鋼製容器"],
+"深度約 650–800 m（Huntorf）":["About 650–800 m deep (Huntorf)","深度 約 650〜800 m（Huntorf）"],"深度約 110 m（玉門）":["About 110 m deep (Yumen)","深度 約 110 m（玉門）"],"不需地下空間":["No underground space needed","地下空間は不要"],
+"靠鹽岩本身密封":["Sealed by the salt itself","岩塩自体が密閉"],"靠襯砌密封":["Sealed by a lining","ライニングで密閉"],"靠鋼殼密封":["Sealed by the steel shell","鋼製の殻で密閉"],"需要厚鹽層":["Needs a thick salt layer","厚い岩塩層が必要"],"開挖成本較高":["Higher excavation cost","掘削コストが高い"],"適合較小規模":["Suits smaller plants","小規模向き"],
+"台灣":["Taiwan","台湾"],"尚無大型案場；成大團隊曾模擬西北部砂岩層結合碳封存的做法":["No large plant yet; NCKU researchers simulated northwestern sandstone combined with carbon storage","大型事例はまだなし。成功大学が北西部砂岩層と炭素貯留を組み合わせて模擬"],
+
+"把空氣變成液體":["Turning air into liquid","空気を液体に変える"],
+[EP.shots[5].d]:["Liquid-air energy storage (LAES) needs no cavern. To charge, air is compressed, stripped of water and carbon dioxide, then cooled to about −196 °C until it turns liquid and is kept in an insulated tank at ambient pressure, much like industrial liquid nitrogen or oxygen. To generate, the liquid is pumped to high pressure and warmed; it boils and expands enormously, driving a turbine. The cold released as it boils can be saved and used for the next liquefaction, which is key to efficiency. A 50 MW, 300 MWh plant with 6 hours of output is being built at Carrington, UK; as of November 2026, reports had not confirmed full commercial operation.","液化空気エネルギー貯蔵（LAES）に空洞は要りません。充電時は、空気を圧縮して水分と二酸化炭素を除き、約 −196 °C まで冷やして液体にし、常圧の断熱タンクに蓄えます。工業用の液体窒素や液体酸素のタンクと似ています。発電時はポンプで液体を加圧し、温めて気化させると、体積が急激に膨張してタービンを回します。気化で出る冷熱を蓄えて次の液化に使うことが、効率向上の鍵です。英国 Carrington では 50 MW・300 MWh、6 時間放電の発電所が建設中で、2026 年 11 月時点の報道では全体の商用運転は確認されていません。"],
+"充電：吸入空氣，壓縮並去除水分與二氧化碳":["Charging: compress air, remove water and CO2","充電：空気を圧縮し、水分と CO2 を取り除く"],
+"冷卻到約 −196 °C，空氣變成液體存進隔熱槽":["Cooled to about −196 °C, air turns liquid and is tanked","約 −196 °C まで冷やすと液体になり、断熱タンクへ"],
+"發電：液體加壓、加熱氣化，體積急遽膨脹":["Generating: the liquid boils and expands rapidly","発電：液体を加圧・加熱して気化させ、急激に膨張"],
+"氣化時的冷存進儲冷槽，下次液化再用":["Cold from boiling is saved for the next liquefaction","気化時の冷熱を蓄冷槽にため、次の液化に使う"],
+"壓縮與淨化":["Compress and clean","圧縮と精製"],"冷箱（液化）":["Cold box","コールドボックス"],"隔熱槽 約 −196 °C":["Insulated tank, about −196 °C","断熱タンク 約 −196 °C"],"氣化器":["Evaporator","気化器"],"渦輪發電機":["Turbine generator","タービン発電機"],"儲冷槽":["Cold store","蓄冷槽"],
+"液態空氣電廠":["Liquid-air plant","液化空気発電所"],"儲存能量":["Stored energy","貯蔵エネルギー"],"{n} MWh":["{n} MWh","{n} MWh"],"充電中：液化空氣":["Charging: liquefying air","充電中：空気を液化"],"發電中：氣化膨脹":["Generating: boiling and expanding","発電中：気化・膨張"],
+
+"體積與效率怎麼比":["Comparing volume and efficiency","体積と効率を比べる"],
+[EP.shots[6].d]:["One tonne of air fills about 830 m³ at ambient conditions, about 12 m³ at 70 bar, and only about 1.2 m³ as a liquid, which is why liquid air does not depend on geology. The price is that liquefying takes a lot of energy: round-trip efficiency is usually lower than adiabatic compressed air, though outside waste heat or cold can help. Neither matches lithium-ion batteries on efficiency. Their place is long-duration storage of 6 hours or more: a bigger cavern or tank extends the hours, the machinery lasts long, and rotating generators provide inertia. For daily frequency regulation and short shifts, batteries remain the better fit.","同じ 1 トンの空気は、常温常圧で約 830 m³、70 bar で約 12 m³、液体なら約 1.2 m³ です。だから液化空気は地質に頼りません。その代わり液化には多くのエネルギーが必要で、往復効率は断熱式の圧縮空気より低めです。外部の廃熱や冷熱を使えば改善できます。どちらも効率ではリチウムイオン電池に及びません。向いているのは 6 時間以上の長時間貯蔵です。空洞やタンクを大きくすれば時間を延ばせ、寿命が長く、回転機が慣性も提供します。日々の周波数調整や短時間のシフトには、電池のほうが適しています。"],
+"一公噸空氣：常壓時約 830 立方公尺":["One tonne of air: about 830 m³ at ambient pressure","空気 1 トン：常圧では約 830 m³"],
+"壓到 70 bar 剩約 12，液化後只剩約 1.2":["About 12 m³ at 70 bar, and only about 1.2 m³ as liquid","70 bar で約 12 m³、液化すれば約 1.2 m³"],
+"比較來回效率：電池最高，液態空氣較低":["Efficiency: batteries lead, liquid air is lower","往復効率の比較：電池が最も高く、液化空気は低め"],
+"優勢在長時間、長壽命與旋轉慣量":["Strengths: long duration, long life, inertia","強みは長時間、長寿命、そして回転慣性"],
+"一公噸空氣的體積":["Volume of one tonne of air","空気 1 トンの体積"],"常溫常壓":["Ambient air","常温常圧"],"70 bar 壓縮":["At 70 bar","70 bar 圧縮"],"液態":["Liquid","液体"],"{n} m³":["{n} m³","{n} m³"],"立方體邊長依實際比例繪製":["Cube edges drawn to scale","立方体の辺は実際の比率"],
+"來回效率（常見或公布範圍）":["Round-trip efficiency (common or reported)","往復効率（一般的または公表の範囲）"],"{n}%":["{n}%","{n}%"],"鋰電池":["Lithium-ion","リチウムイオン電池"],"抽蓄水力":["Pumped hydro","揚水発電"],"絕熱式壓縮空氣":["Adiabatic CAES","断熱式圧縮空気"],"液態空氣（廠商估計）":["Liquid air (vendor est.)","液化空気（メーカー推定）"],"補燃式壓縮空氣":["Fuel-fired CAES","燃焼式圧縮空気"],
+"長時間":["Long duration","長時間"],"6 小時以上":["6 hours or more","6 時間以上"],"長壽命":["Long life","長寿命"],"機械設備":["Mechanical plant","機械設備"],"旋轉慣量":["Inertia","回転慣性"],"同步發電機":["Synchronous generator","同期発電機"]
+});
+
+/* ================= theme: journal（DOF LAB 品牌層） =================
+   依劉老師簡報設計系統的 Journal 主題延伸：畫布維持深色，強調色改為鏽紅、資料色改為青綠，
+   標題用 Noto Serif，近直角圓角，片頭改為編輯式排版並放入 D 字標。只改品牌層，不改各集內容。 */
+const THEME=(()=>{
+  /* 畫布配色對照：經典色 → Journal 深色版 */
+  const MAP={'#f2c230':'#e08a5f','#13232e':'#1e2326','#0e2a3b':'#1b2126','#7dffc4':'#7cc7bd','#1f7f5c':'#2f7f7a',
+    '#e8572a':'#c8553d','#ff8a60':'#e0957a','#ff9d7a':'#e8a58c','#58b8d0':'#7ea9cc','#7dc8dc':'#9dbdd8','#f2f6f7':'#f1f0ec'};
+  const RGBA=[['242,194,48','224,138,95'],['7,27,39','40,46,51'],['7,26,37','30,35,38'],['9,31,44','30,35,38'],['8,32,45','30,35,38'],
+    ['4,14,22','16,19,21'],['5,22,32','20,24,27'],['125,255,196','124,199,189'],['31,127,92','47,127,122'],['227,236,238','226,228,224']];
+  const cache=new Map();
+  function mapc(v){
+    if(typeof v!=='string')return v;
+    let r=cache.get(v);if(r!==undefined)return r;
+    const k=v.toLowerCase();r=MAP[k]||v;
+    if(r===v&&k.startsWith('rgba(')){const n=k.slice(5).replace(/\s+/g,'');for(const [a,b] of RGBA)if(n.startsWith(a+',')){r='rgba('+b+n.slice(a.length);break;}}
+    if(cache.size<4000)cache.set(v,r);return r;
+  }
+  const P=CanvasRenderingContext2D.prototype;
+  for(const prop of ['fillStyle','strokeStyle','shadowColor']){
+    const d=Object.getOwnPropertyDescriptor(P,prop);
+    Object.defineProperty(P,prop,{configurable:true,get(){return d.get.call(this);},set(v){d.set.call(this,mapc(v));}});
+  }
+  const acs=CanvasGradient.prototype.addColorStop;CanvasGradient.prototype.addColorStop=function(o,c){return acs.call(this,o,mapc(c));};
+  /* Journal：接近直角 */
+  const rrp0=rrp;rrp=function(x,y,w,h,r){return rrp0(x,y,w,h,Math.min(r,3));};
+
+  /* D 字標（monogram-d.svg） */
+  const DP=new Path2D('M34 26h27c25 0 42 14 42 38S86 102 61 102H34V26zm25 56c13 0 21-6 21-18s-8-18-21-18h-3v36h3z');
+  function mono(x,y,s){ctx.save();ctx.translate(x,y);ctx.scale(s/128,s/128);rrp0(0,0,128,128,14);ctx.fillStyle='#202124';ctx.fill();ctx.fillStyle='#f47a20';ctx.fill(DP,'evenodd');ctx.restore();}
+  const SVG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="14" fill="#202124"/><path d="M34 26h27c25 0 42 14 42 38S86 102 61 102H34V26zm25 56c13 0 21-6 21-18s-8-18-21-18h-3v36h3z" fill="#F47A20" fill-rule="evenodd"/></svg>';
+  const mk=document.querySelector('.masthead .mark');if(mk)mk.innerHTML=SVG;
+  const serif=()=>LANG==='ja'?'"Noto Serif JP","Noto Serif TC",serif':'"Noto Serif TC","Noto Serif JP",serif';
+
+  return {
+    titleFont:serif,
+    fonts:()=>['700 32px "Noto Serif TC"','900 32px "Noto Serif TC"'].concat(LANG==='ja'?['700 32px "Noto Serif JP"','900 32px "Noto Serif JP"']:[]),
+    /* 片頭：左對齊的編輯式版面 */
+    opening(a){
+      screenSpace();ctx.fillStyle=`rgba(21,25,28,${.9*a})`;ctx.fillRect(0,0,cssW,cssH);
+      ctx.save();ctx.globalAlpha=a;ctx.textAlign='left';
+      const u=cssW/100,x=cssW*.08,w=cssW*.84;
+      /* 標題區：眉題（系列與集數）＋襯線大標＋副標 */
+      const fs=clamp(cssW/17,22,76),tt=epT(),tfs=LANG==='en'&&tt.length>26?fs*.8:fs,y0=cssH*.5;
+      ctx.textBaseline='alphabetic';
+      ctx.font=`600 ${clamp(u*1.7,12,26)}px ${FONT}`;ctx.fillStyle='#e08a5f';ctx.fillText(seriesLine()||P2(EP.no),x,y0-tfs*.95,w);
+      ctx.fillStyle='#e08a5f';ctx.fillRect(x,y0-tfs*.95-clamp(u*1.7,12,26)-u*1.4,u*5,3);
+      ctx.font=`900 ${tfs}px ${serif()}`;ctx.fillStyle='#fbfaf6';ctx.fillText(tt,x,y0+tfs*.35,w);
+      ctx.font=`500 ${fs*.4}px ${LANG==='en'?FONT:COND}`;ctx.fillStyle='rgba(236,234,228,.72)';ctx.fillText(epSub(),x,y0+tfs*.35+fs*.8,w);
+      /* 底部品牌列：細線、D 字標＋DOF LAB、署名 */
+      const yf=cssH*.78,m=clamp(u*2.6,16,46),ym=yf+u*1.6;
+      ctx.fillStyle='rgba(236,234,228,.22)';ctx.fillRect(x,yf,w,1);
+      mono(x,ym,m);
+      ctx.textBaseline='middle';ctx.font=`700 ${clamp(u*1.4,10,22)}px ${COND}`;ctx.fillStyle='rgba(236,234,228,.92)';
+      if('letterSpacing' in ctx)ctx.letterSpacing=`${(u*.3).toFixed(1)}px`;ctx.fillText('DOF LAB',x+m+u*1.1,ym+m/2);if('letterSpacing' in ctx)ctx.letterSpacing='0px';
+      ctx.font=`500 ${clamp(u*1.15,10,18)}px ${FONT}`;ctx.fillStyle='rgba(236,234,228,.66)';ctx.textAlign='right';ctx.fillText(ui('creditFull'),x+w,ym+m/2,w*.62);
+      ctx.restore();ctx.textBaseline='alphabetic';ctx.textAlign='left';
+    },
+    /* 匯出影片的右上角署名前加上 D 字標 */
+    overlay(){ctx.font=`400 11px ${FONT}`;const tw=ctx.measureText(ui('credit')+' · '+ui('scaleNote')).width;mono(cssW-12-tw-19,8,14);}
+  };
+})();
+
+/* ================= episode engine ================= */
+const hn=(i,j)=>{const s=Math.sin(i*127.1+j*311.7)*43758.5453;return s-Math.floor(s);};
+const SH=EP.shots,SS=[];let TOTAL=0;SH.forEach((s,i)=>{SS[i]=TOTAL;TOTAL+=s.dur;});
+let SI=0;
+const P2=n=>String(n).padStart(2,'0');
+/* optional brand theme (theme-<name>.js, added by build.py --theme): {opening(a), overlay(), titleFont(), fonts:[...]} */
+const THM=typeof THEME!=='undefined'?THEME:{};
+const TFONT=()=>THM.titleFont?THM.titleFont():FONT;
+
+/* world-space text with a minimum on-screen size */
+function wt(x,y,t,size,col,weight,align,font,base){
+  t=tr(t);const k=fit*cam.s,sz=Math.max(size,9.5/k);
+  ctx.font=`${weight||500} ${sz}px ${font||FONT}`;ctx.textAlign=align||'left';ctx.textBaseline=base||'alphabetic';
+  ctx.fillStyle=col||'#fff';ctx.fillText(t,x,y);ctx.textAlign='left';ctx.textBaseline='alphabetic';
+}
+function wtw(t,size,weight,font){t=tr(t);const k=fit*cam.s,sz=Math.max(size,9.5/k);ctx.font=`${weight||500} ${sz}px ${font||FONT}`;return ctx.measureText(t).width;}
+function arrow(x0,y0,x1,y1,col,lw,hs){
+  lw=lw||2;hs=hs||lw*4+2;const a=Math.atan2(y1-y0,x1-x0);
+  ln([x0,y0,x1-Math.cos(a)*hs*.6,y1-Math.sin(a)*hs*.6],col,lw);
+  poly([x1,y1,x1-Math.cos(a-.42)*hs,y1-Math.sin(a-.42)*hs,x1-Math.cos(a+.42)*hs,y1-Math.sin(a+.42)*hs],col);
+}
+function tag(x,y,t,o){ // filled pill in world coords
+  o=o||{};const size=o.size||20,pad=size*.55,w=wtw(t,size,o.weight||700)+pad*2,h=size*1.75;
+  let bx=o.align==='center'?x-w/2:o.align==='right'?x-w:x;
+  rrp(bx,y-h/2,w,h,o.r===undefined?h/2:o.r);ctx.fillStyle=o.bg||'#f2c230';ctx.fill();
+  wt(bx+pad,y+1,t,size,o.fg||'#13232e',o.weight||700,'left',FONT,'middle');return w;
+}
+function card(x,y,w,h,o){o=o||{};rrp(x,y,w,h,o.r||14);ctx.fillStyle=o.bg||'rgba(255,255,255,.06)';ctx.fill();if(o.st!==false){ctx.strokeStyle=o.st||'rgba(255,255,255,.16)';ctx.lineWidth=o.lw||1.4;ctx.stroke();}}
+function diagBG(){
+  applyCam({x:800,y:450,s:1});
+  ctx.fillStyle='#0e2a3b';ctx.fillRect(VX0,VY0,VX1-VX0,VY1-VY0);
+  ctx.strokeStyle='rgba(255,255,255,.04)';ctx.lineWidth=1;ctx.beginPath();
+  for(let x=0;x<=W;x+=50){ctx.moveTo(x,VY0);ctx.lineTo(x,VY1);}for(let y=0;y<=H;y+=50){ctx.moveTo(VX0,y);ctx.lineTo(VX1,y);}ctx.stroke();
+}
+function camMix(a,b,k){return {x:lerp(a.x,b.x,k),y:lerp(a.y,b.y,k),s:lerp(a.s,b.s,k)};}
+/* chart helper in world coords: axes box, returns mapper */
+function chartBox(x,y,w,h,o){
+  o=o||{};card(x,y,w,h,{bg:'rgba(7,27,39,.75)',r:12});
+  const px=x+(o.pl||64),py=y+(o.pt||46),pw=w-(o.pl||64)-(o.pr||24),ph=h-(o.pt||46)-(o.pb||46);
+  if(o.title)wt(x+18,y+32,o.title,20,'#f2c230',700);
+  ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.beginPath();
+  const gx=o.gx||5,gy=o.gy||4;for(let i=0;i<=gx;i++){ctx.moveTo(px+pw*i/gx,py);ctx.lineTo(px+pw*i/gx,py+ph);}for(let i=0;i<=gy;i++){ctx.moveTo(px,py+ph*i/gy);ctx.lineTo(px+pw,py+ph*i/gy);}ctx.stroke();
+  ln([px,py,px,py+ph,px+pw,py+ph],'rgba(255,255,255,.5)',1.4);
+  const X=v=>px+pw*(v-o.x0)/(o.x1-o.x0),Y=v=>py+ph-ph*(v-o.y0)/(o.y1-o.y0);
+  if(o.xl)wt(px+pw,py+ph+36,o.xl,16,'rgba(227,236,238,.7)',500,'right');
+  if(o.yl)wt(px,py-12,o.yl,16,'rgba(227,236,238,.7)',500,'left');
+  if(o.xt)o.xt.forEach(v=>wt(X(v),py+ph+20,String(v),16,'rgba(227,236,238,.75)',600,'center',COND));
+  if(o.yt)o.yt.forEach(v=>wt(px-10,Y(v)+5,String(v),16,'rgba(227,236,238,.75)',600,'right',COND));
+  return {X,Y,px,py,pw,ph};
+}
+
+/* ================= localisation of episode data ================= */
+function epT(){return LANG==='en'?(EP.en||EP.t):tr(EP.t);}
+function epSub(){return LANG==='en'?EP.t:(EP.en||'');}
+function loc(i){const s=SH[i];
+  if(LANG==='zh')return {t:s.t,sub:s.en||'',d:s.d,s:s.s};
+  return {t:LANG==='en'?(s.en||tr(s.t)):tr(s.t),sub:LANG==='en'?s.t:(s.en||''),d:tr(s.d),s:s.s.map(x=>[x[0],tr(x[1])])};}
+function seriesLine(){if(!EP.seriesName)return '';return ui(EP.total?'series':'seriesOne',{s:tr(EP.seriesName),n:EP.no,t:EP.total||''});}
+function docTitle(){return EP.seriesName?`${P2(EP.no)} ${epT()}｜${tr(EP.seriesName)}`:epT();}
+
+/* ================= frame ================= */
+function renderFrame(){
+  SI=0;while(SI<SH.length-1&&T>=SS[SI+1])SI++;
+  const sh=SH[SI],u=clamp((T-SS[SI])/sh.dur);U=u;TT=T;
+  screenSpace();ctx.clearRect(0,0,cssW,cssH);
+  if(sh.side){applyCam(sh.cam?sh.cam(u):{x:800,y:450,s:1});(sh.base||EP.base||(typeof sideBase==='function'?sideBase:()=>{}))(u);if(sh.draw)sh.draw(u);(sh.end||EP.end||(typeof sideEnd==='function'?sideEnd:()=>{}))(u);if(sh.fx)sh.fx(u);}
+  else{if(sh.cam)applyCam(sh.cam(u));else applyCam({x:800,y:450,s:1});sh.draw(u);}
+  drawTicks();drawLabels();if(sh.hud)sh.hud(u);
+  const tin=T-SS[SI],tout=SS[SI]+sh.dur-T;let fa=0;
+  if(SI>0)fa=Math.max(fa,1-tin/.45);if(SI<SH.length-1)fa=Math.max(fa,1-tout/.45);
+  if(fa>0){screenSpace();ctx.fillStyle=`rgba(4,14,22,${clamp(fa)*.92})`;ctx.fillRect(0,0,cssW,cssH);}
+  if(T<3.2&&THM.opening){THM.opening(T<2.3?1:1-(T-2.3)/.9);}
+  else if(T<3.2){ // opening title
+    const a=T<2.3?1:1-(T-2.3)/.9;screenSpace();ctx.fillStyle=`rgba(5,22,32,${.82*a})`;ctx.fillRect(0,0,cssW,cssH);
+    ctx.globalAlpha=a;const fs=clamp(cssW/20,22,64),mw=cssW*.9;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.font=`700 ${fs*1.3}px ${COND}`;ctx.fillStyle='#f2c230';ctx.fillText(P2(EP.no),cssW/2,cssH*.43);
+    const tt=epT(),tfs=LANG==='en'&&tt.length>26?fs*.8:fs;
+    ctx.font=`900 ${tfs}px ${FONT}`;ctx.fillStyle='#fff';ctx.fillText(tt,cssW/2,cssH*.43+fs*1.2,mw);
+    ctx.font=`500 ${fs*.42}px ${LANG==='en'?FONT:COND}`;ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillText(epSub(),cssW/2,cssH*.43+fs*1.85,mw);
+    ctx.font=`500 ${clamp(cssW/70,11,20)}px ${FONT}`;ctx.fillStyle='rgba(255,255,255,.62)';ctx.fillText(ui('creditFull'),cssW/2,cssH*.9,mw);
+    ctx.globalAlpha=1;ctx.textAlign='left';
+  }
+}
+function langText(){
+  let s='0123456789 MWkVm/s%°→';
+  for(const k in DICT)s+=LI<0?k:DICT[k][LI];
+  SH.forEach((c,i)=>{const l=loc(i);s+=l.t+l.sub+l.d+l.s.map(x=>x[1]).join('');});
+  EP.facts.forEach(f=>{s+=tr(f[0])+tr(f[1])+tr(f[2]);});s+=epT()+tr(EP.lede)+tr(EP.note)+seriesLine();
+  for(const k in UI)s+=UI[k][LI+1];return s;
+}
+function ensureFonts(){
+  if(!document.fonts||!document.fonts.load)return Promise.resolve();
+  const fam=LANG==='ja'?'"Noto Sans JP"':'"Noto Sans TC"',txt=langText(),jobs=[];
+  for(const w of [400,500,700,900])jobs.push(document.fonts.load(`${w} 16px ${fam}`,txt));
+  if(LANG==='ja')for(const w of [500,700])jobs.push(document.fonts.load(`${w} 16px "Noto Sans TC"`,txt));
+  for(const w of [500,600,700])jobs.push(document.fonts.load(`${w} 16px "Barlow Condensed"`,'0123456789 MWkV'));
+  if(THM.fonts)THM.fonts().forEach(f=>jobs.push(document.fonts.load(f,txt)));
+  return Promise.all(jobs).then(()=>document.fonts.ready).catch(()=>{});
+}
+
+/* ================= UI controller ================= */
+(function(){
+  const $=id=>document.getElementById(id);
+  const stage=$('stage'),tl=$('timeline'),track=$('tlTrack'),fill=$('tlFill'),head=$('tlHead'),timeEl=$('time');
+  const bPlay=$('bPlay'),playIcon=$('playIcon'),cap=$('caption'),cardEl=$('chapcard');
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let playing=!reduce,speed=1,last=0,dirty=true,ended=false,prevC=-1,prevStep=-2,dragging=false,wasPlaying=false;
+  const fmt=t=>{t=Math.max(0,Math.floor(t));return Math.floor(t/60)+':'+P2(t%60);};
+  $('mNo').textContent=P2(EP.no);
+  SH.forEach(c=>{const d=document.createElement('div');d.className='tl-seg';d.style.flex=c.dur+' 0 0';track.insertBefore(d,fill);});
+  const grid=$('shotGrid');
+  SH.forEach((c,i)=>{const b=document.createElement('button');b.className='chap';b.type='button';b.innerHTML=`<span class="n">${i+1}</span><span class="t"></span>`;b.addEventListener('click',()=>jump(SS[i]+.001));grid.appendChild(b);});
+  const btns=[...grid.children];
+  function fillStatic(){
+    $('mT').textContent=epT();$('mLede').textContent=tr(EP.lede);$('mSeries').textContent=seriesLine();
+    $('facts').innerHTML='';EP.facts.forEach(f=>{const d=document.createElement('div');d.className='fact';const dt=document.createElement('dt');dt.textContent=tr(f[0]);const sm=document.createElement('small');sm.textContent=tr(f[1]);dt.appendChild(sm);const dd=document.createElement('dd');dd.textContent=tr(f[2]);d.append(dt,dd);$('facts').appendChild(d);});
+    $('foot').textContent=tr(EP.note);$('cv').setAttribute('aria-label',docTitle());
+    btns.forEach((b,i)=>{b.querySelector('.t').textContent=loc(i).t;});
+  }
+  function resize(){const r=cv.getBoundingClientRect();if(r.width<2)return;cssW=r.width;cssH=r.height;dpr=Math.min(window.devicePixelRatio||1,2);cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);fit=cssW/W;dirty=true;}
+  if(window.ResizeObserver)new ResizeObserver(resize).observe(cv);else window.addEventListener('resize',resize);
+  resize();
+  function setPlayIcon(){
+    playIcon.innerHTML=playing?'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>':(ended?'<path d="M12 5a7 7 0 1 1-6.6 4.7l1.9.7A5 5 0 1 0 12 7v3L7.5 6 12 2z"/>':'<path d="M7 4.5v15l12-7.5z"/>');
+    bPlay.setAttribute('aria-label',playing?ui('pause'):(ended?ui('replay'):ui('play')));
+  }
+  function jump(t){T=clamp(t,0,TOTAL-.001);ended=false;dirty=true;setPlayIcon();}
+  function togglePlay(){if(ended){T=0;ended=false;playing=true;}else playing=!playing;setPlayIcon();dirty=true;}
+  bPlay.addEventListener('click',togglePlay);
+  const idx=()=>{let c=0;while(c<SH.length-1&&T>=SS[c+1])c++;return c;};
+  $('bPrev').addEventListener('click',()=>{const c=idx();jump(T-SS[c]>1.5?SS[c]+.001:SS[Math.max(0,c-1)]+.001);});
+  $('bNext').addEventListener('click',()=>{const c=idx();if(c<SH.length-1)jump(SS[c+1]+.001);else jump(TOTAL-.01);});
+  document.querySelectorAll('[data-speed]').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.speed;document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));}));
+  const bLab=$('bLabels');bLab.addEventListener('click',()=>{SHOWLAB=!SHOWLAB;bLab.setAttribute('aria-pressed',SHOWLAB?'true':'false');dirty=true;});
+  $('bFull').addEventListener('click',()=>{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);}else{const f=stage.requestFullscreen||stage.webkitRequestFullscreen;if(f)f.call(stage);}});
+  document.addEventListener('fullscreenchange',()=>setTimeout(resize,60));
+  function tlFrac(e){const r=track.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width);}
+  tl.addEventListener('pointerdown',e=>{dragging=true;wasPlaying=playing;playing=false;tl.setPointerCapture(e.pointerId);jump(tlFrac(e)*TOTAL);});
+  tl.addEventListener('pointermove',e=>{if(dragging)jump(tlFrac(e)*TOTAL);});
+  const endDrag=()=>{if(!dragging)return;dragging=false;playing=wasPlaying;setPlayIcon();};
+  tl.addEventListener('pointerup',endDrag);tl.addEventListener('pointercancel',endDrag);
+  tl.addEventListener('keydown',e=>{
+    if(e.key==='ArrowLeft'){jump(T-5);e.preventDefault();e.stopPropagation();}
+    else if(e.key==='ArrowRight'){jump(T+5);e.preventDefault();e.stopPropagation();}
+    else if(e.key==='Home'){jump(0);e.preventDefault();}else if(e.key==='End'){jump(TOTAL-.01);e.preventDefault();}
+  });
+  document.addEventListener('keydown',e=>{
+    const tag=(e.target.tagName||'').toLowerCase();if($('recDlg').open)return;if(tag==='input'||tag==='textarea')return;
+    if(e.key===' '||e.code==='Space'){if(tag==='button')return;e.preventDefault();togglePlay();}
+    else if(e.key==='ArrowLeft'&&e.target!==tl){$('bPrev').click();}else if(e.key==='ArrowRight'&&e.target!==tl){$('bNext').click();}
+  });
+  function updateUI(){
+    const c=SI,L=loc(c),f=T/TOTAL*100;
+    fill.style.width=f+'%';head.style.left=f+'%';
+    tl.setAttribute('aria-valuenow',Math.round(f));tl.setAttribute('aria-valuetext',`${c+1} ${L.t}${ui('sep')}${fmt(T)}`);
+    timeEl.textContent=fmt(T)+' / '+fmt(TOTAL);
+    if(c!==prevC){
+      prevC=c;prevStep=-2;cardEl.classList.remove('show');
+      setTimeout(()=>{$('ccNo').innerHTML=`${P2(EP.no)}<small>${ui('shotOf',{i:c+1,n:SH.length})}</small>`;$('ccT').textContent=L.t;$('ccE').textContent=L.sub;cardEl.classList.add('show');},reduce?0:180);
+      $('iNo').textContent=c+1;$('iT').textContent=L.t;$('iE').textContent=L.sub;$('iD').textContent=L.d;
+      $('iS').innerHTML='';L.s.forEach(s=>{const li=document.createElement('li');li.textContent=s[1];$('iS').appendChild(li);});
+      btns.forEach((b,i)=>{b.classList.toggle('active',i===c);b.classList.toggle('past',i<c);if(i===c)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
+    }
+    let si=0;L.s.forEach((s,i)=>{if(U>=s[0])si=i;});
+    if(si!==prevStep){prevStep=si;cap.innerHTML='<span class="dot"></span>';cap.appendChild(document.createTextNode(L.s[si][1]));[...$('iS').children].forEach((li,i)=>{li.className=i<si?'done':i===si?'now':'';});}
+  }
+
+  /* ---------- language ---------- */
+  function setLang(l,save){
+    LANG=LANGS.includes(l)?l:'zh';LI=LANG==='zh'?-1:LANG==='en'?0:1;
+    document.documentElement.lang=LANG==='zh'?'zh-Hant-TW':LANG;
+    FONT=LANG==='ja'?FONT_JP:FONT_TC;
+    COND='"Barlow Condensed","Arial Narrow",'+(LANG==='ja'?'"Noto Sans JP",':'')+'"Noto Sans TC","Noto Sans CJK TC",sans-serif';
+    document.title=docTitle();
+    document.querySelectorAll('[data-i18n]').forEach(e=>{e.textContent=ui(e.dataset.i18n);});
+    document.querySelectorAll('[data-i18n-aria]').forEach(e=>e.setAttribute('aria-label',ui(e.dataset.i18nAria)));
+    document.querySelectorAll('[data-i18n-title]').forEach(e=>{e.title=ui(e.dataset.i18nTitle);});
+    document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===LANG?'true':'false'));
+    fillStatic();prevC=-1;prevStep=-2;setPlayIcon();dirty=true;
+    if(recDlg.open)recSummary();
+    if(save){try{localStorage.setItem(LANG_KEY,LANG);}catch(e){}}
+    document.dispatchEvent(new CustomEvent('langchange',{detail:LANG}));
+    ensureFonts().then(()=>{dirty=true;});
+  }
+  document.querySelectorAll('[data-lang]').forEach(b=>b.addEventListener('click',()=>{if(!recBusy)setLang(b.dataset.lang,true);}));
+
+  /* ---------- MP4 export (offline, frame-accurate: WebCodecs + mp4-muxer) ---------- */
+  const recDlg=$('recDlg'),recGo=$('recGo'),recCancel=$('recCancel'),recDl=$('recDl'),recSum=$('recSum'),recProg=$('recProg'),recBar=$('recBar'),recStat=$('recStat'),recPrev=$('recPrev'),recNote=$('recNote');
+  const REC={speed:1,range:'all',res:1080,fps:30};
+  let recBusy=false,recAbort=false,recUrl=null,recChap=0;
+  const LW=1280,LH=720;
+  recDlg.querySelectorAll('[data-opt]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+    if(recBusy)return;const k=g.dataset.opt;REC[k]=k==='range'?b.dataset.v:+b.dataset.v;
+    g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));recSummary();})));
+  function recSpan(){return REC.range==='chap'?[SS[recChap],SS[recChap]+SH[recChap].dur]:[0,TOTAL];}
+  function recBitrate(){return (REC.res>=1080?8e6:5e6)*(REC.fps>30?1.5:1);}
+  function recSummary(){
+    const [t0,t1]=recSpan(),d=(t1-t0)/REC.speed,f=Math.ceil(d*REC.fps),m=Math.ceil(recBitrate()*d/8/1e6);
+    let s=ui('sum',{d:fmt(d),f:f.toLocaleString('en-US'),m:m});
+    if(REC.range==='chap')s+=ui('sumChap',{c:(recChap+1)+' '+loc(recChap).t});
+    recSum.textContent=s;
+  }
+  function recStatus(msg,err){recStat.textContent=msg;recStat.classList.toggle('err',!!err);}
+  $('bRec').addEventListener('click',()=>{
+    recChap=idx();playing=false;setPlayIcon();
+    if(!recBusy){recProg.hidden=true;recDl.hidden=true;recStatus('');recGo.textContent=ui('start');}
+    recSummary();if(recDlg.showModal)recDlg.showModal();else recDlg.setAttribute('open','');
+  });
+  $('recX').addEventListener('click',()=>{if(recBusy)recAbort=true;recDlg.close();});
+  recDlg.addEventListener('cancel',e=>{if(recBusy)e.preventDefault();});
+  recCancel.addEventListener('click',()=>{recAbort=true;});
+  recGo.addEventListener('click',()=>{if(!recBusy)recordVideo();});
+  const mch=new MessageChannel(),mq=[];mch.port1.onmessage=()=>{const f=mq.shift();if(f)f();};
+  const yieldNow=()=>new Promise(r=>{mq.push(r);mch.port2.postMessage(0);});
+  const breathe=()=>document.hidden?yieldNow():new Promise(r=>setTimeout(r,0));
+  function wrapLines(text,maxW){
+    const toks=text.match(/[A-Za-z0-9À-ÿ().,:;'’"%°–\-\/+&]+\s*|\s+|\S/g)||[];
+    const out=[];let cur='';
+    for(const t of toks){const next=cur+t;if(cur.trim()&&ctx.measureText(next.trimEnd()).width>maxW){out.push(cur.trimEnd());cur=t.trimStart();}else cur=next;}
+    if(cur.trim())out.push(cur.trimEnd());return out.length?out:[''];
+  }
+  /* the chapter card, caption and scale note live in HTML on the page, so the video draws them onto the canvas */
+  function drawOverlays(spd){
+    screenSpace();const c=SI,L=loc(c);
+    const vt=(T-SS[c])/spd,a=clamp((vt-.18)/.5);
+    if(a>0&&T>=3.2){
+      ctx.save();ctx.globalAlpha=a;ctx.translate(0,-6*(1-a));
+      const x0=clamp(cssW*.02,10,22),y0=clamp(cssW*.02,10,20),nS=clamp(cssW*.046,30,58),tS=clamp(cssW*.021,15,26),eS=clamp(cssW*.0135,12,17);
+      const inner=tS*1.2+eS*1.6,bh=Math.max(nS*.9,inner),no=P2(EP.no),sub=ui('shotOf',{i:c+1,n:SH.length});
+      ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.font=`700 ${nS}px ${COND}`;const nw=ctx.measureText(no).width;
+      ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=12;ctx.shadowOffsetY=2;ctx.fillStyle='#f2c230';ctx.fillText(no,x0,y0+nS*.78);
+      ctx.font=`600 ${nS*.42}px ${COND}`;ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText(sub,x0+nw+4,y0+nS*.78);const sw=ctx.measureText(sub).width;
+      const bx=x0+nw+sw+14;ctx.shadowColor='transparent';ctx.fillStyle='#f2c230';ctx.fillRect(bx,y0,3,bh);
+      const tx=bx+15,ty=y0+(bh-inner)/2;
+      ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=10;ctx.font=`900 ${tS}px ${TFONT()}`;ctx.fillStyle='#fff';ctx.fillText(L.t,tx,ty+tS*.98,cssW*.6);
+      ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=6;ctx.shadowOffsetY=1;ctx.font=`500 ${eS}px ${COND}`;ctx.fillStyle='rgba(255,255,255,.82)';ctx.fillText(L.sub,tx,ty+tS*1.2+eS*1.12,cssW*.6);
+      ctx.restore();
+    }
+    if(cssW>=820){ctx.font=`400 11px ${FONT}`;ctx.textAlign='right';ctx.textBaseline='top';ctx.fillStyle='rgba(255,255,255,.62)';ctx.fillText(ui('credit')+' · '+ui('scaleNote'),cssW-12,10);ctx.textAlign='left';}
+    if(THM.overlay)THM.overlay();
+    if(T<3.2)return;
+    let si=0;L.s.forEach((s,i)=>{if(U>=s[0])si=i;});
+    const fs=clamp(cssW*.015,12,17),lh=fs*1.6,px=16,py=7,dotW=16,maxBox=Math.min(cssW*.88,760);
+    ctx.font=`500 ${fs}px ${FONT}`;
+    const lines=wrapLines(L.s[si][1],maxBox-px*2-dotW);
+    const tw=Math.max(...lines.map((l,i)=>ctx.measureText(l).width+(i?0:dotW)));
+    const bw=Math.min(maxBox,tw+px*2),bh=lines.length*lh+py*2,bx=(cssW-bw)/2,by=cssH-clamp(cssW*.018,8,20)-bh;
+    rrp(bx,by,bw,bh,10);ctx.fillStyle='rgba(7,26,37,.78)';ctx.fill();
+    ctx.textBaseline='middle';ctx.textAlign='left';
+    lines.forEach((l,i)=>{const w=ctx.measureText(l).width+(i?0:dotW),lx=(cssW-w)/2,ly=by+py+lh*(i+.5);
+      if(!i){circ(lx+4,ly,4,'#f2c230');}ctx.fillStyle='#f2f6f7';ctx.fillText(l,lx+(i?0:dotW),ly+.5);});
+  }
+  function renderExportFrame(ectx,t,spd,d){
+    const sv={ctx,cssW,cssH,dpr,fit,T};
+    ctx=ectx;cssW=LW;cssH=LH;dpr=d;fit=cssW/W;T=t;
+    try{renderFrame();drawOverlays(spd);}
+    finally{ctx=sv.ctx;cssW=sv.cssW;cssH=sv.cssH;dpr=sv.dpr;fit=sv.fit;T=sv.T;}
+  }
+  async function pickConfig(w,h,fps,br){
+    const list=[['avc','avc1.640033'],['avc','avc1.64002A'],['avc','avc1.640028'],['avc','avc1.4D4033'],['avc','avc1.4D402A'],['avc','avc1.4D4028'],['avc','avc1.42E033'],['avc','avc1.42E02A'],['avc','avc1.42E028'],['avc','avc1.42001F'],
+      ['vp9','vp09.00.40.08'],['vp9','vp09.00.31.08'],['av1','av01.0.08M.08'],['av1','av01.0.05M.08']];
+    for(const [mux,codec] of list){const cfg={codec,width:w,height:h,bitrate:br,framerate:fps};if(mux==='avc')cfg.avc={format:'avc'};
+      try{const r=await VideoEncoder.isConfigSupported(cfg);if(r&&r.supported)return {mux,cfg};}catch(e){}}
+    return null;
+  }
+  async function recordVideo(){
+    recProg.hidden=false;recDl.hidden=true;recBar.style.width='0%';
+    if(typeof VideoEncoder==='undefined'||typeof VideoFrame==='undefined'||typeof Mp4Muxer==='undefined'){recNote.hidden=true;recStatus(ui('stNoSup'),true);return;}
+    recBusy=true;recAbort=false;recNote.hidden=false;recGo.disabled=true;recCancel.hidden=false;recDlg.classList.add('busy');
+    if(recUrl){URL.revokeObjectURL(recUrl);recUrl=null;}
+    recStatus(ui('stPrep'));
+    const d=REC.res/720,VW=Math.round(LW*d/2)*2,VH=Math.round(LH*d/2)*2,fps=REC.fps,spd=REC.speed,[t0,t1]=recSpan();
+    const n=Math.ceil((t1-t0)/spd*fps),us=1e6/fps,keyEvery=fps*2;
+    let enc=null,encErr=null;
+    try{
+      await ensureFonts();
+      const pick=await pickConfig(VW,VH,fps,recBitrate());
+      if(!pick)throw new Error('__nocodec');const cfg=pick.cfg;
+      const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:pick.mux,width:VW,height:VH,frameRate:fps},fastStart:'in-memory',firstTimestampBehavior:'offset'});
+      enc=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),error:e=>{encErr=e;}});
+      enc.configure(cfg);
+      const ec=document.createElement('canvas');ec.width=VW;ec.height=VH;
+      const ectx=ec.getContext('2d',{alpha:false}),pctx=recPrev.getContext('2d');
+      const t0ms=performance.now();let lastUI=0;
+      for(let i=0;i<n;i++){
+        if(recAbort||encErr)break;
+        const t=Math.min(t0+i/fps*spd,t1-.001);
+        renderExportFrame(ectx,t,spd,d);
+        const fr=new VideoFrame(ec,{timestamp:Math.round(i*us),duration:Math.round(us)});
+        enc.encode(fr,{keyFrame:i%keyEvery===0});fr.close();
+        while(enc.encodeQueueSize>6&&!encErr&&!recAbort)await yieldNow();
+        const now=performance.now();
+        if(now-lastUI>150||i===n-1){lastUI=now;const p=(i+1)/n,el=(now-t0ms)/1000;recBar.style.width=(p*100).toFixed(1)+'%';recStatus(ui('stRun',{p:Math.floor(p*100),e:fmt(el/p-el)}));pctx.drawImage(ec,0,0,recPrev.width,recPrev.height);await breathe();}
+      }
+      if(encErr)throw encErr;
+      if(recAbort){try{enc.close();}catch(e){}recBar.style.width='0%';recStatus(ui('stCancel'));return;}
+      recStatus(ui('stFin'));await breathe();
+      await enc.flush();if(encErr)throw encErr;enc.close();
+      muxer.finalize();
+      const blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
+      recUrl=URL.createObjectURL(blob);recDl.href=recUrl;
+      recDl.download=`${EP.slug||'episode'}-${P2(EP.no)}_${LANG}_${REC.range==='chap'?'shot'+P2(recChap+1)+'_':''}${spd}x_${REC.res}p${fps}.mp4`;
+      recDl.hidden=false;recDl.click();
+      recStatus(ui('stDone',{s:(blob.size/1048576).toFixed(1)})+(pick.mux==='avc'?'':' '+ui('stAlt',{c:pick.mux.toUpperCase()})));recGo.textContent=ui('again');
+    }catch(e){
+      const msg=e&&e.message;recStatus(msg==='__nocodec'?ui('stNoCodec'):ui('stErr')+(msg||String(e)),true);
+      try{if(enc&&enc.state!=='closed')enc.close();}catch(_){}
+    }finally{
+      recBusy=false;recGo.disabled=false;recCancel.hidden=true;recNote.hidden=true;recDlg.classList.remove('busy');dirty=true;
+    }
+  }
+
+  function loop(ts){
+    const dt=last?Math.min(.1,(ts-last)/1000):0;last=ts;
+    if(playing&&!ended){T+=dt*speed;if(T>=TOTAL){T=TOTAL-.001;ended=true;playing=false;setPlayIcon();}dirty=true;}
+    if(dirty&&cssW>2){renderFrame();updateUI();dirty=false;}
+    requestAnimationFrame(loop);
+  }
+  let initLang='zh';
+  try{const q=(new URLSearchParams(location.search).get('lang')||'').slice(0,2).toLowerCase(),sv=localStorage.getItem(LANG_KEY)||localStorage.getItem('rea-lang'),nv=(navigator.language||'').toLowerCase();
+    initLang=LANGS.includes(q)?q:LANGS.includes(sv)?sv:nv.startsWith('ja')?'ja':nv.startsWith('zh')?'zh':nv.startsWith('en')?'en':'zh';}catch(e){}
+  setLang(initLang,false);
+  setPlayIcon();
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{dirty=true;});
+  window.__ow={seek:t=>{T=t;dirty=true;},pause:()=>{playing=false;setPlayIcon();},shot:i=>{T=SS[i]+.5;dirty=true;},setLang:l=>setLang(l,false),keep:()=>[EP.t,...SH.map(s=>s.t),...QA_KEEP],get T(){return T;},SS,TOTAL};
+  requestAnimationFrame(loop);
+})();
+
+</script>
+<p class="site-credit" data-zh="© 2026 國立勤益科技大學 智慧自動化工程系 劉瑞弘老師研究室 製作" data-en="© 2026 Produced by Prof. Liu&#x27;s Lab, Department of Intelligent Automation Engineering, National Chin-Yi University of Technology" data-ja="© 2026 制作：国立勤益科技大学 スマートオートメーション工学科 劉瑞弘研究室">© 2026 國立勤益科技大學 智慧自動化工程系 劉瑞弘老師研究室 製作</p>
+<script id="topnav-js">(function(){var K='rea-lang',LS=['zh','en','ja'];
+function cur(){try{var q=(new URLSearchParams(location.search).get('lang')||'').slice(0,2).toLowerCase();if(LS.indexOf(q)>=0)return q;var s=localStorage.getItem(K)||localStorage.getItem('owf-lang');if(LS.indexOf(s)>=0)return s;var n=(navigator.language||'').toLowerCase();return n.indexOf('ja')==0?'ja':n.indexOf('en')==0?'en':'zh';}catch(e){return 'zh';}}
+function apply(l){document.querySelectorAll('[data-zh]').forEach(function(el){var v=el.getAttribute('data-'+l);el.textContent=v||el.getAttribute('data-zh');});
+ var t=document.querySelector('title[data-zh]');if(t)document.title=t.getAttribute('data-'+l)||t.getAttribute('data-zh');
+ if(!document.getElementById('cv'))document.documentElement.lang=l==='zh'?'zh-Hant-TW':l;
+ document.querySelectorAll('.langsw [data-lang]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-lang')===l?'true':'false');});}
+document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-lang]');if(!b)return;var l=b.getAttribute('data-lang');try{localStorage.setItem(K,l);}catch(e){}setTimeout(function(){apply(l);},0);});
+document.addEventListener('langchange',function(ev){apply(ev.detail);});
+apply(cur());})();</script></body>
+</html>
